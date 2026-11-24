@@ -11,7 +11,6 @@ import '../../services/api_exception.dart';
 import '../../services/listings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/listing_search_filter.dart';
-import '../../widgets/category_chip.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/expiry_aware_listing_results.dart';
 import '../../widgets/listing_expiry_boundary.dart';
@@ -41,7 +40,6 @@ class RadarFeedScreen extends StatefulWidget {
 class _RadarFeedScreenState extends State<RadarFeedScreen> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
-  String? _selectedCategoryId;
   int _currentPage = 1;
   bool _showSearch = false;
 
@@ -52,18 +50,16 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
     super.dispose();
   }
 
-  bool get _hasActiveFilters =>
-      _searchController.text.trim().isNotEmpty || _selectedCategoryId != null;
+  bool get _hasActiveFilters => _searchController.text.trim().isNotEmpty;
 
   void _resetFilters() {
     setState(() {
       _searchController.clear();
-      _selectedCategoryId = null;
       _currentPage = 1;
     });
   }
 
-  void _handleMenu(_RadarMenu option, String? categoryId) {
+  void _handleMenu(_RadarMenu option) {
     switch (option) {
       case _RadarMenu.notifications:
         _message('Kampüs bildirimleri henüz kullanıma açık değil.');
@@ -76,7 +72,6 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
           MaterialPageRoute<void>(
             builder: (_) => ListingSearchScreen(
               initialTur: IlanTuru.sosyal,
-              initialCategoryId: categoryId,
               initialQuery: _searchController.text,
             ),
           ),
@@ -175,21 +170,15 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
     final auth = context.watch<AuthProvider>();
     final allListings = provider.ilanlar;
     final socialMeetings = provider.radarListings;
-    final categories = provider.kategoriler
-        .where((category) => category.tur == IlanTuru.sosyal)
-        .toList();
     final categoryNames = {
-      for (final category in categories) category.id: category.ad,
+      for (final category in provider.kategoriler)
+        if (category.tur == IlanTuru.sosyal) category.id: category.ad,
     };
-    final selectedCategory = categoryNames.containsKey(_selectedCategoryId)
-        ? _selectedCategoryId
-        : null;
 
     return ExpiryAwareListingResults(
       provider: provider,
       query: ListingQuery(
         tur: IlanTuru.sosyal,
-        kategoriId: selectedCategory,
         text: _searchController.text,
         page: _currentPage,
         pageSize: widget.pageSize,
@@ -220,8 +209,7 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                         children: [
                           _RadarHeader(
                             isAdmin: auth.isAdmin,
-                            onSelected: (option) =>
-                                _handleMenu(option, selectedCategory),
+                            onSelected: _handleMenu,
                           ),
                           const Text(
                             'Bugün kampüste\nkimler buluşuyor?',
@@ -275,39 +263,6 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                         }),
                       ),
                     ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: AppTheme.tapSize,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.pageInset,
-                        ),
-                        children: [
-                          CategoryChip(
-                            label: 'Tümü',
-                            isSelected: selectedCategory == null,
-                            onTap: () => setState(() {
-                              _selectedCategoryId = null;
-                              _currentPage = 1;
-                            }),
-                          ),
-                          for (final category in categories)
-                            CategoryChip(
-                              label: category.ad,
-                              isSelected: selectedCategory == category.id,
-                              onTap: () => setState(() {
-                                _selectedCategoryId =
-                                    selectedCategory == category.id
-                                    ? null
-                                    : category.id;
-                                _currentPage = 1;
-                              }),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppTheme.pageInset,

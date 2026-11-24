@@ -8,7 +8,6 @@ import '../../widgets/app_segmented_control.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/sticker_slot.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/category_chip.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/listing_search_bar.dart';
@@ -33,7 +32,6 @@ class LostFoundFeedScreen extends StatefulWidget {
 class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
   final TextEditingController _searchController = TextEditingController();
   IlanTuru? _filterTur;
-  String? _selectedCategoryId;
   int _currentPage = 1;
 
   @override
@@ -43,30 +41,19 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
   }
 
   bool get _hasActiveFilters =>
-      _searchController.text.trim().isNotEmpty ||
-      _filterTur != null ||
-      _selectedCategoryId != null;
+      _searchController.text.trim().isNotEmpty || _filterTur != null;
 
   void _resetFilters() {
     setState(() {
       _searchController.clear();
       _filterTur = null;
-      _selectedCategoryId = null;
       _currentPage = 1;
     });
   }
 
-  void _selectTur(IlanTuru? tur, List<Kategori> allCategories) {
+  void _selectTur(IlanTuru? tur) {
     setState(() {
       _filterTur = tur;
-      if (tur != null && _selectedCategoryId != null) {
-        final stillValid = allCategories.any(
-          (k) => k.id == _selectedCategoryId && k.tur == tur,
-        );
-        if (!stillValid) {
-          _selectedCategoryId = null;
-        }
-      }
       _currentPage = 1;
     });
   }
@@ -75,20 +62,10 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
   Widget build(BuildContext context) {
     final listingsProvider = context.watch<ListingsProvider>();
 
-    final categories = listingsProvider.kategoriler.where((k) {
-      final isLostFound = k.tur == IlanTuru.kayip || k.tur == IlanTuru.buluntu;
-      return isLostFound && (_filterTur == null || k.tur == _filterTur);
-    }).toList();
-
-    final activeCategoryId = categories.any((k) => k.id == _selectedCategoryId)
-        ? _selectedCategoryId
-        : null;
-
     return ServerListingResults(
       provider: listingsProvider,
       query: ListingQuery(
         tur: _filterTur,
-        kategoriId: activeCategoryId,
         text: _searchController.text,
         page: _currentPage,
         pageSize: widget.pageSize,
@@ -160,7 +137,6 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
                               MaterialPageRoute<void>(
                                 builder: (_) => ListingSearchScreen(
                                   initialTur: _filterTur,
-                                  initialCategoryId: activeCategoryId,
                                   initialQuery: _searchController.text,
                                 ),
                               ),
@@ -209,7 +185,6 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
                       },
                       onSelected: (index) => _selectTur(
                         const [null, IlanTuru.kayip, IlanTuru.buluntu][index],
-                        listingsProvider.kategoriler,
                       ),
                     ),
                   ),
@@ -257,46 +232,6 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ),
-
-                // Kategori Çipleri
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 52,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      children: [
-                        CategoryChip(
-                          compact: true,
-                          label: 'Tümü',
-                          isSelected: activeCategoryId == null,
-                          onTap: () => setState(() {
-                            _selectedCategoryId = null;
-                            _currentPage = 1;
-                          }),
-                        ),
-                        ...categories.map(
-                          (cat) => CategoryChip(
-                            compact: true,
-                            label: cat.ad,
-                            isSelected: activeCategoryId == cat.id,
-                            onTap: () {
-                              setState(() {
-                                _selectedCategoryId = activeCategoryId == cat.id
-                                    ? null
-                                    : cat.id;
-                                _currentPage = 1;
-                              });
-                            },
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),

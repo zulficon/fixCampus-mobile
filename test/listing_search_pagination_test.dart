@@ -402,7 +402,7 @@ void main() {
     );
 
     testWidgets(
-      'LostFoundFeedScreen tür değişiminde uyumsuz kategoriyi sıfırlar ve arama yapar',
+      'LostFoundFeedScreen üst tür filtresi ve arama ile ilanları süzer',
       (tester) async {
         await mountScreen(tester, const LostFoundFeedScreen());
 
@@ -410,16 +410,14 @@ void main() {
         expect(find.text('Bulunan Öğrenci Kimlik Kartı'), findsOneWidget);
         expect(service.queries.last.lostFoundOnly, isTrue);
 
-        // Kayıp segmentini ve Elektronik kategorisini seç
+        // Kayıp segmentini seç
         await tester.tap(find.text('Kayıp').first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Elektronik').first);
         await tester.pumpAndSettle();
 
         expect(find.text('Kayıp AirPods Kulaklık'), findsOneWidget);
         expect(find.text('Bulunan Öğrenci Kimlik Kartı'), findsNothing);
 
-        // Bulunan segmentine geçince Elektronik kategorisi sıfırlanır ve Bulunan ilan görünür
+        // Bulunan segmentine geçince yalnızca Bulunan ilan görünür
         await tester.tap(find.text('Bulunan').first);
         await tester.pumpAndSettle();
 
