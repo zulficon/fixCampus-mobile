@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_exception.dart';
+import '../services/listing_photo_selection.dart';
+import '../services/listing_photos_service.dart';
 import '../services/listings_service.dart';
 
 /// Ortak Web API'den okunan ilanlar ve yalnızca onaylanan değişiklikler.
 class ListingsProvider extends ChangeNotifier {
-  ListingsProvider({ListingsService? service}) : _service = service;
+  ListingsProvider({
+    ListingsService? service,
+    ListingPhotosService? photoService,
+  }) : _service = service,
+       _photoService = photoService;
 
   final ListingsService? _service;
+  final ListingPhotosService? _photoService;
   List<Kategori> _kategoriler = [];
   List<Ilan> _ilanlar = [];
   List<Ilan> _myListings = [];
@@ -197,6 +204,12 @@ class ListingsProvider extends ChangeNotifier {
   Future<Ilan> updateListing(String id, SaveListingRequest request) =>
       _save(() => _requireService().updateListing(id, request), _applyListing);
 
+  Future<void> uploadListingPhoto(String id, ListingPhoto photo) => _save<void>(
+    () => _requirePhotoService().upload(id, photo),
+    (_) {},
+    refreshQueries: false,
+  );
+
   Future<void> deleteListing(String id) => _save<void>(
     () => _requireService().deleteListing(id),
     (_) => _removeListing(id),
@@ -258,6 +271,13 @@ class ListingsProvider extends ChangeNotifier {
       (throw const ApiException(
         ApiFailure.connection,
         'İlan servisi yapılandırılmamış.',
+      ));
+
+  ListingPhotosService _requirePhotoService() =>
+      _photoService ??
+      (throw const ApiException(
+        ApiFailure.connection,
+        'Fotoğraf servisi yapılandırılmamış.',
       ));
 
   bool _isCurrent(int version) => !_disposed && version == _sessionVersion;

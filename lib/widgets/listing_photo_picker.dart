@@ -76,7 +76,7 @@ class _ListingPhotoPickerState extends State<ListingPhotoPicker> {
         Text('Fotoğraf (isteğe bağlı)', style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
         Text(
-          'JPG, PNG veya WebP · En fazla 5 MB. Önizleme ilanla kaydedilmez.',
+          'JPG, PNG veya WebP · En fazla 5 MB.',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),

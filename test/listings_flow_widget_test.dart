@@ -1,23 +1,38 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:fixcampus_mobile/core/network/api_client.dart';
 import 'package:fixcampus_mobile/models/models.dart';
 import 'package:fixcampus_mobile/providers/auth_provider.dart';
 import 'package:fixcampus_mobile/providers/listings_provider.dart';
 import 'package:fixcampus_mobile/screens/listings/create_listing_screen.dart';
 import 'package:fixcampus_mobile/screens/listings/listing_detail_screen.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
+import 'package:fixcampus_mobile/services/listing_photo_selection.dart';
+import 'package:fixcampus_mobile/services/listing_photos_service.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'package:fixcampus_mobile/services/local_profile_storage.dart';
+import 'package:fixcampus_mobile/widgets/listing_photo_picker.dart';
 import 'auth_provider_test.dart' show FakeAuthService;
+import 'listings_service_test.dart' show ListingsAdapter;
 import 'support/listings_fakes.dart';
+
+final _testPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4xcDwHwAE7AH6dJkNrQAAAABJRU5ErkJggg==',
+);
 
 void main() {
   late FakeAuthService authService;
   late AuthProvider auth;
   late FakeListingsService service;
   late ListingsProvider listings;
+  late Dio photoDio;
+  late ListingsAdapter photoApi;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -26,12 +41,21 @@ void main() {
     auth = AuthProvider(service: authService);
     await auth.initialize();
     service = FakeListingsService();
-    listings = ListingsProvider(service: service);
+    photoApi = ListingsAdapter();
+    photoDio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+      ..httpClientAdapter = photoApi;
+    listings = ListingsProvider(
+      service: service,
+      photoService: ListingPhotosService(
+        ApiClient(dio: photoDio, tokenProvider: () => 'test-session'),
+      ),
+    );
     await listings.load();
   });
   tearDown(() async {
     auth.dispose();
     listings.dispose();
+    photoDio.close();
     await authService.events.close();
   });
 
@@ -121,6 +145,54 @@ void main() {
       find.byType(DropdownButtonFormField<IlanTuru>),
     );
     expect(type.initialValue, IlanTuru.sosyal);
+  });
+
+  testWidgets('Fotoğraf tekrar denenirken mevcut ilan kimliği kullanılır', (
+    tester,
+  ) async {
+    await mount(tester, const CreateListingScreen());
+    expect(find.byType(ListingPhotoPicker), findsNothing);
+    await fillLost(tester);
+
+    final photo = await tester.runAsync(
+      () => ListingPhoto.read(XFile.fromData(_testPng)),
+    );
+    expect(photo, isNotNull);
+    tester
+        .widget<ListingPhotoPicker>(find.byType(ListingPhotoPicker))
+        .onChanged(photo);
+    await tester.pumpAndSettle();
+
+    photoApi.status = 503;
+    await publish(tester);
+    expect(service.creates, 1);
+    expect(
+      find.text('İlan yayınlandı. Fotoğrafı tekrar gönderebilirsiniz.'),
+      findsOneWidget,
+    );
+    expect(photoApi.requests.single.path, '/api/ilanlar/new-id/fotograf');
+
+    photoApi.status = 201;
+    photoApi.body = {'fotografUrl': '/api/ilanlar/new-id/fotograf'};
+    final retry = find.text('Fotoğrafı tekrar yükle');
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+
+    expect(service.creates, 1);
+    expect(photoApi.requests.map((r) => r.path), [
+      '/api/ilanlar/new-id/fotograf',
+      '/api/ilanlar/new-id/fotograf',
+    ]);
+    final upload = photoApi.requests.last;
+    final file = (upload.data as FormData).files.single;
+    expect(upload.method, 'POST');
+    expect(upload.contentType, startsWith('multipart/form-data;'));
+    expect(upload.headers['Authorization'], 'Bearer test-session');
+    expect(file.key, 'dosya');
+    expect(file.value.contentType?.mimeType, 'image/png');
+    expect(file.value.length, _testPng.length);
+    expect(find.text('İlan fotoğrafıyla yayınlandı.'), findsOneWidget);
   });
 
   testWidgets('Sosyal ilanda gelecek zaman seçilmeden istek gönderilmez', (

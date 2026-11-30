@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/api_client.dart';
 import 'core/network/web_api_auth_client.dart';
 import 'services/auth_service.dart';
+import 'services/listing_photos_service.dart';
 import 'services/listings_service.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -44,15 +45,22 @@ Future<void> main() async {
     FixCampusApp(
       authService: service,
       listingsService: api == null ? null : ApiListingsService(api),
+      listingPhotosService: api == null ? null : ListingPhotosService(api),
     ),
   );
 }
 
 /// fixCampus Mobil Uygulama Kök Bileşeni (Android Telefon Çerçevesi Destekli)
 class FixCampusApp extends StatelessWidget {
-  const FixCampusApp({super.key, this.authService, this.listingsService});
+  const FixCampusApp({
+    super.key,
+    this.authService,
+    this.listingsService,
+    this.listingPhotosService,
+  });
   final AuthService? authService;
   final ListingsService? listingsService;
+  final ListingPhotosService? listingPhotosService;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +70,10 @@ class FixCampusApp extends StatelessWidget {
           create: (_) => AuthProvider(service: authService),
         ),
         ChangeNotifierProxyProvider<AuthProvider, ListingsProvider>(
-          create: (_) => ListingsProvider(service: listingsService),
+          create: (_) => ListingsProvider(
+            service: listingsService,
+            photoService: listingPhotosService,
+          ),
           update: (_, auth, listings) => listings!
             ..setSession(
               auth.isLoggedIn && !auth.hasSessionError
