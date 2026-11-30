@@ -9,8 +9,10 @@ import '../../security/role_session_policy.dart';
 import '../../theme/app_theme.dart';
 import '../../validation/listing_validator.dart';
 import '../../services/api_exception.dart';
+import '../../services/listing_photo_selection.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/listing_photo_picker.dart';
 import '../../widgets/listings_load_status.dart';
 import '../../widgets/meeting_date_time_picker.dart';
 import '../../widgets/meeting_location_picker.dart';
@@ -36,6 +38,8 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   String? _error;
   String? _dateError;
   bool _saving = false;
+  String? _photoOwnerId;
+  ListingPhoto? _photo;
   static const _validator = ListingValidator();
 
   RoleAccess _access(AuthProvider auth) => listingAccess(
@@ -54,6 +58,16 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     _tur = ilan?.tur ?? IlanTuru.sosyal;
     _kategoriId = ilan?.kategoriId;
     _tarih = ilan?.bulusmaTarihi?.toLocal();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ownerId = context.watch<AuthProvider>().currentUser?.id;
+    if (ownerId != _photoOwnerId) {
+      _photoOwnerId = ownerId;
+      _photo = null;
+    }
   }
 
   @override
@@ -108,6 +122,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         await provider.updateListing(original.id, request);
         if (mounted) Navigator.pop(context, true);
       } else {
+        final hadPhotoPreview = _photo != null;
         await provider.createListing(request);
         if (!mounted) return;
         _baslik.clear();
@@ -122,10 +137,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           _error = null;
           _dateError = null;
           _tur = IlanTuru.sosyal;
+          _photo = null;
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('İlan yayınlandı.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              hadPhotoPreview
+                  ? 'İlan fotoğraf olmadan yayınlandı.'
+                  : 'İlan yayınlandı.',
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -365,6 +387,15 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                   enabled: !busy,
                   nowProvider: widget.nowProvider,
                   onChanged: _onMeetingDateChanged,
+                ),
+              ],
+              if (widget.ilan == null) ...[
+                const SizedBox(height: 16),
+                ListingPhotoPicker(
+                  key: ValueKey(_photoOwnerId),
+                  value: _photo,
+                  enabled: !busy,
+                  onChanged: (photo) => setState(() => _photo = photo),
                 ),
               ],
               if (_dateError != null)
