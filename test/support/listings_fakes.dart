@@ -119,6 +119,13 @@ class FakeListingsService implements ListingsService {
   }
 
   @override
+  Future<Ilan> resolveLostFound(String id) async {
+    check();
+    final index = items.indexWhere((item) => item.id == id);
+    return items[index] = items[index].copyWith(durum: IlanDurumu.cozuldu);
+  }
+
+  @override
   Future<Ilan> createListing(SaveListingRequest value) async {
     check();
     savedRequest = value;

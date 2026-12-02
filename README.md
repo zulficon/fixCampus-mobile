@@ -60,6 +60,10 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 - **Berke Mahmut Acar:** Sosyal buluşma formu için kampüs yer seçicisi (`MeetingLocationPicker`), ayrı tarih ve saat seçicileri, hızlı buluşma zamanı çipleri (`MeetingDateTimePicker`) ve tarih değişiminde tarih uyarısının güncellenmesi tamamlandı.
 - Radar özetine kaz, Kayıp-Buluntu bilgi kartına anahtarlı rakun ve Profil kartına ilan sayısından bağımsız görünen 80 dp boyutunda kapibara stickerları eklendi. Görseller uygulamaya gömülüdür ve çevrimdışı görünür. AvatarStack ve AppSwitch ortak bileşenleri sonraki ekranlarda kullanılacak.
 
+### Altıncı hafta
+
+- **Berna Kalkan:** Kayıp ve Buluntu etiketleri ilan kartlarında ve detayda gösterilir. İlan sahibi detaydan “Çözüldü olarak işaretle” işlemini yapabilir. Uygulama, .NET API yanıtıyla ilan detayını ve listeleri günceller.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.

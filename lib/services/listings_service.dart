@@ -49,6 +49,7 @@ abstract class ListingsService {
   Future<Ilan> createListing(SaveListingRequest request);
   Future<Ilan> updateListing(String id, SaveListingRequest request);
   Future<void> deleteListing(String id);
+  Future<Ilan> resolveLostFound(String id);
   Future<Ilan> setParticipation(String id, {required bool attending});
 }
 
@@ -118,11 +119,26 @@ class ApiListingsService implements ListingsService {
     () => api.dio.put<Object>(_path(id), data: request.toJson()),
     (data) => Ilan.fromJson(_object(data)),
     200,
+    conflictMessage: 'İlan değişti. Güncel ilanı açıp tekrar deneyin.',
   );
 
   @override
   Future<void> deleteListing(String id) =>
-      _request<void>(() => api.dio.delete<Object>(_path(id)), (_) {}, 204);
+      _request<void>(
+        () => api.dio.delete<Object>(_path(id)),
+        (_) {},
+        204,
+        conflictMessage: 'İlan değişti. Güncel ilanı açıp tekrar deneyin.',
+      );
+
+  @override
+  Future<Ilan> resolveLostFound(String id) => _request(
+    () => api.dio.put<Object>('${_path(id)}/cozuldu'),
+    (data) => Ilan.fromJson(_object(data)),
+    200,
+    forbiddenMessage: 'İlanı yalnızca sahibi çözüldü olarak işaretleyebilir.',
+    conflictMessage: 'İlanın güncel durumu çözüldü olarak işaretlemeye uygun değil.',
+  );
 
   @override
   Future<Ilan> setParticipation(String id, {required bool attending}) {
@@ -166,6 +182,7 @@ class ApiListingsService implements ListingsService {
     T Function(Object?) decode,
     int expectedStatus, {
     String forbiddenMessage = 'Bu işlem için yetkiniz yok.',
+    String conflictMessage = 'Bu ilan katılıma açık değil.',
   }) async {
     try {
       final response = await send();
@@ -220,7 +237,7 @@ class ApiListingsService implements ListingsService {
         401 => 'Oturumunuz geçersiz veya süresi dolmuş. Yeniden giriş yapın.',
         403 => forbiddenMessage,
         404 => 'İlan bulunamadı veya artık erişilemiyor.',
-        409 => 'Bu ilan katılıma açık değil.',
+        409 => conflictMessage,
         _ => 'İlan servisi şu anda kullanılamıyor. Tekrar deneyin.',
       };
       throw ListingApiException(

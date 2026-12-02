@@ -13,6 +13,59 @@ import 'support/listings_fakes.dart';
 
 void main() {
   setUpAll(() async => initializeDateFormatting('tr_TR', null));
+  testWidgets('Buluntu ilanını yalnızca sahibi çözüldü olarak işaretler', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    LocalProfileStorage.resetMemoryForTest();
+    final authService = FakeAuthService()..hasSession = true;
+    final auth = AuthProvider(service: authService);
+    await auth.initialize();
+    final item = Ilan.fromJson({
+      ...listingJson(),
+      'tur': 'Buluntu',
+      'bulusmaTarihi': null,
+    });
+    final otherItem = item.copyWith(id: 'other-listing', sahipId: 'other-owner');
+    final service = FakeListingsService()..items = [item, otherItem];
+    final provider = ListingsProvider(service: service)
+      ..setSession(auth.currentUser!.id);
+    addTearDown(() async {
+      auth.dispose();
+      provider.dispose();
+      await authService.events.close();
+    });
+
+    Future<void> show(Ilan listing) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            ChangeNotifierProvider.value(value: provider),
+          ],
+          child: MaterialApp(
+            home: ListingDetailScreen(key: ValueKey(listing.id), ilan: listing),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final resolve = find.text('Çözüldü olarak işaretle');
+    await show(otherItem);
+    expect(resolve, findsNothing);
+    await show(item);
+    expect(find.text('Buluntu'), findsOneWidget);
+    await tester.ensureVisible(resolve);
+    await tester.tap(resolve);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Çözüldü', skipOffstage: false), findsOneWidget);
+    expect(resolve, findsNothing);
+    final saved = provider.getUserListings(ownerId).single;
+    expect(saved.durum, IlanDurumu.cozuldu);
+  });
+
   for (final expired in [true, false]) {
     testWidgets(
       'Detay katılımı ${expired ? 'geçmiş ilanda kapalı' : 'gelecek ilanda açık'}',
