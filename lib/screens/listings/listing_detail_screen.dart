@@ -13,6 +13,7 @@ import '../../widgets/listing_expiry_boundary.dart';
 import '../../services/api_exception.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/listing_photo_view.dart';
 import '../../widgets/status_badge.dart';
 
 class ListingDetailScreen extends StatefulWidget {
@@ -94,12 +95,19 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   Future<void> _edit() async {
     if (!_checkAccess(ListingMutation.update)) return;
+    final provider = context.read<ListingsProvider>();
+    final session = provider.sessionRevision;
+    final revision = provider.dataRevision;
     final changed = await Navigator.pushNamed(
       context,
       AppRoutes.editListing,
       arguments: _ilan,
     );
-    if (mounted && changed == true) await _load();
+    if (mounted &&
+        session == provider.sessionRevision &&
+        (changed == true || revision != provider.dataRevision)) {
+      await _load();
+    }
   }
 
   Future<void> _resolveLostFound() async {
@@ -430,6 +438,20 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  if (provider.supportsListingPhotos &&
+                      ilan.tur != IlanTuru.sosyal &&
+                      ilan.fotografUrl != null) ...[
+                    ListingPhotoView(
+                      key: ValueKey((
+                        provider.sessionRevision,
+                        ilan.id,
+                        ilan.fotografUrl,
+                      )),
+                      listingId: ilan.id,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Açıklama Kartı
                   Container(

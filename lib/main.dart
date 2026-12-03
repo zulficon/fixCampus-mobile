@@ -45,7 +45,6 @@ Future<void> main() async {
     FixCampusApp(
       authService: service,
       listingsService: api == null ? null : ApiListingsService(api),
-      listingPhotosService: api == null ? null : ListingPhotosService(api),
     ),
   );
 }

@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 class ListingPhoto {
   ListingPhoto._(this.bytes, this.contentType);
 
-  static const maxBytes = 5000000;
+  static const maxBytes = 5 * 1024 * 1024;
   final Uint8List bytes;
   final String contentType;
 

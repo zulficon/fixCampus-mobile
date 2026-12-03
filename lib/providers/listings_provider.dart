@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_exception.dart';
@@ -11,7 +13,11 @@ class ListingsProvider extends ChangeNotifier {
     ListingsService? service,
     ListingPhotosService? photoService,
   }) : _service = service,
-       _photoService = photoService;
+       _photoService =
+           photoService ??
+           (service is ApiListingsService
+               ? ListingPhotosService(service.api)
+               : null);
 
   final ListingsService? _service;
   final ListingPhotosService? _photoService;
@@ -38,6 +44,7 @@ class ListingsProvider extends ChangeNotifier {
   int get dataRevision => _dataVersion;
   int get queryRevision => _queryVersion;
   bool get isInitializing => _isLoading && !_hasLoaded;
+  bool get supportsListingPhotos => _photoService != null;
 
   Ilan withCurrentParticipation(Ilan listing) {
     final updated = _participationUpdates[listing.id];
@@ -204,10 +211,36 @@ class ListingsProvider extends ChangeNotifier {
   Future<Ilan> updateListing(String id, SaveListingRequest request) =>
       _save(() => _requireService().updateListing(id, request), _applyListing);
 
-  Future<void> uploadListingPhoto(String id, ListingPhoto photo) => _save<void>(
-    () => _requirePhotoService().upload(id, photo),
-    (_) {},
-    refreshQueries: false,
+  /// False dönerse sunucu bu ilanda zaten kayıtlı bir fotoğraf olduğunu doğruladı.
+  Future<bool> uploadListingPhoto(String id, ListingPhoto photo) async {
+    final photos = _requirePhotoService();
+    final session = _sessionVersion;
+    final result = await _save(() async {
+      try {
+        return (url: await photos.upload(id, photo), added: true);
+      } on ApiException catch (error) {
+        if (error.statusCode != 409) rethrow;
+        _checkSession(session);
+        // Başarılı isteğin yanıtı kaybolmuş olabilir. İlandaki kaydı doğrula.
+        final listing = await _requireService().getListing(id);
+        final url = listing.fotografUrl;
+        if (url == null) rethrow;
+        return (url: url, added: false);
+      }
+    }, (result) => _applyPhotoUrl(id, result.url));
+    return result.added;
+  }
+
+  Future<Uint8List?> getListingPhoto(String id) async {
+    final session = _sessionVersion;
+    final photo = await _requirePhotoService().download(id);
+    _checkSession(session);
+    return photo;
+  }
+
+  Future<void> removeListingPhoto(String id) => _save<void>(
+    () => _requirePhotoService().delete(id),
+    (_) => _applyPhotoUrl(id, null),
   );
 
   Future<void> deleteListing(String id) => _save<void>(
@@ -257,6 +290,19 @@ class ListingsProvider extends ChangeNotifier {
     ++_myListingsRevision;
     _myListings.removeWhere((item) => item.id == listing.id);
     if (listing.durum != IlanDurumu.gizli) _myListings.insert(0, listing);
+  }
+
+  void _applyPhotoUrl(String id, String? url) {
+    ++_myListingsRevision;
+    for (final listings in [_ilanlar, _myListings]) {
+      final index = listings.indexWhere((listing) => listing.id == id);
+      if (index >= 0) {
+        listings[index] = listings[index].copyWith(
+          fotografUrl: url,
+          clearFotografUrl: url == null,
+        );
+      }
+    }
   }
 
   void _removeListing(String id) {

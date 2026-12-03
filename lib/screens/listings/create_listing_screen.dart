@@ -13,6 +13,7 @@ import '../../services/listing_photo_selection.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/listing_photo_picker.dart';
+import '../../widgets/listing_photo_view.dart';
 import '../../widgets/listings_load_status.dart';
 import '../../widgets/meeting_date_time_picker.dart';
 import '../../widgets/meeting_location_picker.dart';
@@ -38,9 +39,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   String? _error;
   String? _dateError;
   bool _saving = false;
+  bool _pickingPhoto = false;
   String? _photoOwnerId;
   ListingPhoto? _photo;
-  String? _publishedListingId;
+  String? _savedListingId;
+  String? _savedPhotoUrl;
   int? _photoSession;
   static const _validator = ListingValidator();
 
@@ -60,20 +63,24 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     _tur = ilan?.tur ?? IlanTuru.sosyal;
     _kategoriId = ilan?.kategoriId;
     _tarih = ilan?.bulusmaTarihi?.toLocal();
+    _savedPhotoUrl = ilan?.fotografUrl;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ownerId = context.watch<AuthProvider>().currentUser?.id;
+    final auth = context.watch<AuthProvider>();
+    final ownerId = auth.currentUser?.id;
     final session = context.watch<ListingsProvider>().sessionRevision;
     if (ownerId != _photoOwnerId || session != _photoSession) {
       _photoOwnerId = ownerId;
       _photoSession = session;
-      if (_publishedListingId != null) _error = null;
+      if (_savedListingId != null) _error = null;
       _photo = null;
-      _publishedListingId = null;
+      _pickingPhoto = false;
+      _savedListingId = null;
     }
+    if (_access(auth) != RoleAccess.allowed) _pickingPhoto = false;
   }
 
   @override
@@ -97,62 +104,63 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   }
 
   Future<void> _submit() async {
-    final publishedId = _publishedListingId;
-    if (_saving || (publishedId == null && !_form.currentState!.validate())) {
-      return;
-    }
+    if (_saving || _pickingPhoto) return;
     final access = _access(context.read<AuthProvider>());
     if (access != RoleAccess.allowed) {
       setState(() => _error = listingAccessMessage(access));
       return;
     }
-    if (publishedId == null) {
+    var savedId = _savedListingId;
+    final provider = context.read<ListingsProvider>();
+    final photo = provider.supportsListingPhotos && _tur != IlanTuru.sosyal
+        ? _photo
+        : null;
+    if (savedId == null) {
+      if (!_form.currentState!.validate()) return;
       final dateError = _validator.meetingDate(_tur, _tarih, now: _now());
       if (dateError != null) {
         setState(() => _dateError = dateError);
         return;
       }
+    } else if (photo == null) {
+      return;
     }
     setState(() {
       _saving = true;
       _error = null;
       _dateError = null;
     });
-    final provider = context.read<ListingsProvider>();
     final session = provider.sessionRevision;
-    final photo = _tur == IlanTuru.sosyal ? null : _photo;
+    final original = widget.ilan;
     try {
-      if (publishedId != null) {
-        if (photo == null) return;
-        await provider.uploadListingPhoto(publishedId, photo);
-        if (mounted && session == provider.sessionRevision) {
-          _finishPublication(photoUploaded: true);
-        }
+      if (savedId == null) {
+        final request = SaveListingRequest(
+          baslik: _baslik.text,
+          aciklama: _aciklama.text,
+          kategoriId: _kategoriId!,
+          tur: _tur,
+          yer: _yer.text,
+          bulusmaTarihi: _tur == IlanTuru.sosyal ? _tarih : null,
+        );
+        final saved = original == null
+            ? await provider.createListing(request)
+            : await provider.updateListing(original.id, request);
+        if (!mounted || session != provider.sessionRevision) return;
+        savedId = saved.id;
+      }
+      if (photo == null) {
+        _finishSave();
         return;
       }
-      final request = SaveListingRequest(
-        baslik: _baslik.text,
-        aciklama: _aciklama.text,
-        kategoriId: _kategoriId!,
-        tur: _tur,
-        yer: _yer.text,
-        bulusmaTarihi: _tur == IlanTuru.sosyal ? _tarih : null,
-      );
-      final original = widget.ilan;
-      if (original != null) {
-        await provider.updateListing(original.id, request);
-        if (mounted) Navigator.pop(context, true);
-        return;
-      }
-
-      final published = await provider.createListing(request);
-      if (!mounted || session != provider.sessionRevision) return;
-      if (photo != null) {
-        setState(() => _publishedListingId = published.id);
-        await provider.uploadListingPhoto(published.id, photo);
-      }
+      setState(() => _savedListingId = savedId);
+      final added = await provider.uploadListingPhoto(savedId, photo);
       if (mounted && session == provider.sessionRevision) {
-        _finishPublication(photoUploaded: photo != null);
+        final message = !added
+            ? 'İlanda zaten kayıtlı bir fotoğraf var.'
+            : original == null
+            ? 'İlan fotoğrafıyla yayınlandı.'
+            : 'İlan ve fotoğraf kaydedildi.';
+        _finishSave(photoMessage: message);
       }
     } catch (e) {
       if (mounted && session == provider.sessionRevision) {
@@ -166,7 +174,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           } else {
             _error = e is ApiException
                 ? e.message
-                : _publishedListingId != null
+                : _savedListingId != null
                 ? 'Fotoğraf yüklenemedi. Tekrar deneyin.'
                 : 'İlan kaydedilemedi. Tekrar deneyin.';
           }
@@ -177,7 +185,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     }
   }
 
-  void _finishPublication({bool photoUploaded = false}) {
+  void _finishSave({String? photoMessage}) {
+    if (widget.ilan != null) {
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      if (photoMessage != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(photoMessage)));
+      }
+      Navigator.pop(context, true);
+      return;
+    }
     _baslik.clear();
     _aciklama.clear();
     _yer.clear();
@@ -191,15 +209,61 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       _dateError = null;
       _tur = IlanTuru.sosyal;
       _photo = null;
-      _publishedListingId = null;
+      _savedListingId = null;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          photoUploaded ? 'İlan fotoğrafıyla yayınlandı.' : 'İlan yayınlandı.',
-        ),
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(photoMessage ?? 'İlan yayınlandı.')));
+  }
+
+  Future<void> _removeSavedPhoto() async {
+    final listing = widget.ilan;
+    if (listing == null || _saving) return;
+    final provider = context.read<ListingsProvider>();
+    final session = provider.sessionRevision;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kayıtlı fotoğraf kaldırılsın mı?'),
+        content: const Text('Fotoğraf ilandan hemen kaldırılacak.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Kaldır'),
+          ),
+        ],
       ),
     );
+    if (!mounted ||
+        confirmed != true ||
+        session != provider.sessionRevision ||
+        _access(context.read<AuthProvider>()) != RoleAccess.allowed) {
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await provider.removeListingPhoto(listing.id);
+      if (mounted && session == provider.sessionRevision) {
+        setState(() => _savedPhotoUrl = null);
+      }
+    } catch (error) {
+      if (mounted && session == provider.sessionRevision) {
+        setState(() {
+          _error = error is ApiException
+              ? error.message
+              : 'Fotoğraf kaldırılamadı. Tekrar deneyin.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -218,9 +282,13 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     final selected = categories.any((k) => k.id == _kategoriId)
         ? _kategoriId
         : null;
-    final waitingForPhoto = _publishedListingId != null;
+    final waitingForPhoto = _savedListingId != null;
     final busy = _saving || provider.isSaving;
-    final lockFields = busy || waitingForPhoto;
+    final lockFields = busy || waitingForPhoto || _pickingPhoto;
+    final showPhoto = provider.supportsListingPhotos && _tur != IlanTuru.sosyal;
+    final session = provider.sessionRevision;
+    final original = widget.ilan;
+    final savedPhotoUrl = _savedPhotoUrl;
     final showCreateAppBar =
         widget.ilan == null && (ModalRoute.of(context)?.canPop ?? false);
     return Scaffold(
@@ -426,22 +494,47 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                   onChanged: _onMeetingDateChanged,
                 ),
               ],
-              if (widget.ilan == null && _tur != IlanTuru.sosyal) ...[
+              if (showPhoto) ...[
                 const SizedBox(height: 16),
-                ListingPhotoPicker(
-                  key: ValueKey((_photoOwnerId, _photoSession)),
-                  value: _photo,
-                  enabled: !lockFields,
-                  onChanged: (photo) {
-                    if (_tur != IlanTuru.sosyal) setState(() => _photo = photo);
-                  },
-                ),
+                if (original != null && savedPhotoUrl != null) ...[
+                  Text(
+                    'Kayıtlı fotoğraf',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  ListingPhotoView(
+                    key: ValueKey((session, original.id, savedPhotoUrl)),
+                    listingId: original.id,
+                  ),
+                  TextButton.icon(
+                    onPressed: busy ? null : _removeSavedPhoto,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Kayıtlı fotoğrafı kaldır'),
+                  ),
+                ] else
+                  ListingPhotoPicker(
+                    key: ValueKey((_photoOwnerId, session)),
+                    value: _photo,
+                    enabled: !busy,
+                    onPickingChanged: (picking) {
+                      if (session != provider.sessionRevision) return;
+                      setState(() => _pickingPhoto = picking);
+                    },
+                    onChanged: (photo) {
+                      if (session != provider.sessionRevision ||
+                          _tur == IlanTuru.sosyal) {
+                        return;
+                      }
+                      setState(() {
+                        _photo = photo;
+                        if (_savedListingId != null) _error = null;
+                      });
+                    },
+                  ),
               ],
               if (waitingForPhoto && !busy) ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'İlan yayınlandı. Fotoğrafı tekrar gönderebilirsiniz.',
-                ),
+                const Text('İlan kaydedildi. Fotoğrafı değiştirebilirsiniz.'),
               ],
               if (_dateError != null)
                 Padding(
@@ -496,15 +589,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 large: true,
                 isLoading: busy,
                 onPressed:
-                    !waitingForPhoto &&
-                        (provider.isLoading || categories.isEmpty)
+                    _pickingPhoto ||
+                        (waitingForPhoto
+                            ? _photo == null
+                            : provider.isLoading || categories.isEmpty)
                     ? null
                     : _submit,
               ),
               if (waitingForPhoto && !busy)
                 TextButton(
-                  onPressed: _finishPublication,
-                  child: const Text('Yeni ilana geç'),
+                  onPressed: _pickingPhoto ? null : _finishSave,
+                  child: Text(widget.ilan == null ? 'Yeni ilana geç' : 'Bitir'),
                 ),
               const SizedBox(height: 24),
             ],

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../core/constants/api_endpoints.dart';
@@ -5,13 +7,13 @@ import '../core/network/api_client.dart';
 import 'api_exception.dart';
 import 'listing_photo_selection.dart';
 
-/// İlan fotoğrafını mevcut oturumla Web API'ye yükler.
+/// İlan fotoğrafı işlemlerini mevcut oturumla Web API üzerinden yapar.
 class ListingPhotosService {
   ListingPhotosService(this.api);
 
   final ApiClient api;
 
-  Future<void> upload(String id, ListingPhoto photo) async {
+  Future<String> upload(String id, ListingPhoto photo) async {
     final extension = switch (photo.contentType) {
       'image/png' => 'png',
       'image/webp' => 'webp',
@@ -29,14 +31,54 @@ class ListingPhotosService {
         }),
         options: Options(contentType: Headers.multipartFormDataContentType),
       );
-      final body = response.data;
-      final path = body is Map ? body['fotografUrl'] : null;
-      if (response.statusCode == 201 && path is String && path.isNotEmpty) {
-        return;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data;
+        final url = body is Map ? body['fotografUrl'] : null;
+        return url is String && url.trim().isNotEmpty ? url.trim() : _path(id);
       }
       throw const ApiException(
         ApiFailure.invalidResponse,
         'Fotoğraf yüklemesi doğrulanamadı. Tekrar deneyin.',
+      );
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  Future<Uint8List?> download(String id) async {
+    try {
+      final response = await api.dio.get<List<int>>(
+        _path(id),
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {Headers.acceptHeader: 'image/*'},
+          followRedirects: false,
+        ),
+      );
+      final bytes = response.data;
+      if (response.statusCode == 200 &&
+          bytes != null &&
+          bytes.isNotEmpty &&
+          bytes.length <= ListingPhoto.maxBytes) {
+        return bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+      }
+      throw const ApiException(
+        ApiFailure.invalidResponse,
+        'Fotoğraf açılamadı.',
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      throw _failure(error);
+    }
+  }
+
+  Future<void> delete(String id) async {
+    try {
+      final response = await api.dio.delete<Object>(_path(id));
+      if (response.statusCode == 204) return;
+      throw const ApiException(
+        ApiFailure.invalidResponse,
+        'Fotoğrafın kaldırıldığı doğrulanamadı.',
       );
     } on DioException catch (error) {
       throw _failure(error);

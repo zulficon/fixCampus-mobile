@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,9 @@ import 'support/listings_fakes.dart';
 
 final _testPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4xcDwHwAE7AH6dJkNrQAAAABJRU5ErkJggg==',
+);
+final _replacementPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj1HwAC+AH6MoIxDAAAAABJRU5ErkJggg==',
 );
 
 void main() {
@@ -114,10 +118,23 @@ void main() {
     await fillFields(tester);
   }
 
-  Future<void> publish(WidgetTester tester) async {
-    final button = find.widgetWithText(ElevatedButton, 'İlanı Yayınla');
+  Future<void> press(WidgetTester tester, Finder button) async {
     await tester.ensureVisible(button);
     await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> publish(WidgetTester tester) =>
+      press(tester, find.widgetWithText(ElevatedButton, 'İlanı Yayınla'));
+
+  Future<void> selectPhoto(WidgetTester tester, Uint8List bytes) async {
+    final photo = await tester.runAsync(
+      () => ListingPhoto.read(XFile.fromData(bytes)),
+    );
+    expect(photo, isNotNull);
+    tester
+        .widget<ListingPhotoPicker>(find.byType(ListingPhotoPicker))
+        .onChanged(photo);
     await tester.pumpAndSettle();
   }
 
@@ -147,43 +164,49 @@ void main() {
     expect(type.initialValue, IlanTuru.sosyal);
   });
 
-  testWidgets('Fotoğraf tekrar denenirken mevcut ilan kimliği kullanılır', (
+  testWidgets('Reddedilen fotoğraf değiştirilerek aynı ilana yüklenir', (
     tester,
   ) async {
+    listings.setSession(ownerId);
     await mount(tester, const CreateListingScreen());
     expect(find.byType(ListingPhotoPicker), findsNothing);
     await fillLost(tester);
+    await selectPhoto(tester, _testPng);
 
-    final photo = await tester.runAsync(
-      () => ListingPhoto.read(XFile.fromData(_testPng)),
-    );
-    expect(photo, isNotNull);
-    tester
-        .widget<ListingPhotoPicker>(find.byType(ListingPhotoPicker))
-        .onChanged(photo);
-    await tester.pumpAndSettle();
-
-    photoApi.status = 503;
+    photoApi.status = 415;
     await publish(tester);
     expect(service.creates, 1);
     expect(
-      find.text('İlan yayınlandı. Fotoğrafı tekrar gönderebilirsiniz.'),
+      find.text('Geçerli bir JPG, PNG veya WebP fotoğraf seçin.'),
       findsOneWidget,
     );
     expect(photoApi.requests.single.path, '/api/ilanlar/new-id/fotograf');
+    for (final label in ['Galeriden seç', 'Fotoğraf çek']) {
+      expect(
+        tester
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label))
+            .onPressed,
+        isNotNull,
+      );
+    }
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField).first).enabled,
+      isFalse,
+    );
 
-    photoApi.status = 201;
-    photoApi.body = {'fotografUrl': '/api/ilanlar/new-id/fotograf'};
-    final retry = find.text('Fotoğrafı tekrar yükle');
-    await tester.ensureVisible(retry);
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
+    await press(tester, find.text('Fotoğrafı kaldır'));
+    final retry = find.widgetWithText(ElevatedButton, 'Fotoğrafı tekrar yükle');
+    expect(tester.widget<ElevatedButton>(retry).onPressed, isNull);
+    await selectPhoto(tester, _replacementPng);
+
+    const url = '/api/ilanlar/new-id/fotograf';
+    photoApi.status = 200;
+    photoApi.body = {'fotografUrl': url};
+    final queryRevision = listings.queryRevision;
+    await press(tester, retry);
 
     expect(service.creates, 1);
-    expect(photoApi.requests.map((r) => r.path), [
-      '/api/ilanlar/new-id/fotograf',
-      '/api/ilanlar/new-id/fotograf',
-    ]);
+    expect(photoApi.requests.map((r) => r.path), [url, url]);
     final upload = photoApi.requests.last;
     final file = (upload.data as FormData).files.single;
     expect(upload.method, 'POST');
@@ -191,9 +214,92 @@ void main() {
     expect(upload.headers['Authorization'], 'Bearer test-session');
     expect(file.key, 'dosya');
     expect(file.value.contentType?.mimeType, 'image/png');
-    expect(file.value.length, _testPng.length);
+    expect(
+      await file.value.clone().finalize().expand((bytes) => bytes).toList(),
+      _replacementPng,
+    );
+    expect(listings.ilanlar.first.fotografUrl, url);
+    expect(listings.getUserListings(ownerId).first.fotografUrl, url);
+    expect(listings.queryRevision, greaterThan(queryRevision));
     expect(find.text('İlan fotoğrafıyla yayınlandı.'), findsOneWidget);
   });
+
+  testWidgets('409 yanıtında kayıtlı fotoğraf mevcut ilandan doğrulanır', (
+    tester,
+  ) async {
+    await mount(tester, const CreateListingScreen());
+    await fillLost(tester);
+    await selectPhoto(tester, _testPng);
+    photoApi.status = 503;
+    await publish(tester);
+
+    const url = '/api/ilanlar/new-id/fotograf';
+    service.items.first = service.items.first.copyWith(fotografUrl: url);
+    photoApi.status = 409;
+    await press(tester, find.text('Fotoğrafı tekrar yükle'));
+
+    expect(service.creates, 1);
+    expect(service.detailsRead, 1);
+    expect(listings.ilanlar.first.fotografUrl, url);
+    expect(find.text('İlanda zaten kayıtlı bir fotoğraf var.'), findsOneWidget);
+    expect(find.text('Fotoğrafı tekrar yükle'), findsNothing);
+  });
+
+  testWidgets('Fotoğraf servisi olmayan form ilanı fotoğrafsız kaydeder', (
+    tester,
+  ) async {
+    listings.dispose();
+    listings = ListingsProvider(service: service);
+    await listings.load();
+
+    await mount(tester, const CreateListingScreen());
+    await fillLost(tester);
+    expect(find.byType(ListingPhotoPicker), findsNothing);
+    await publish(tester);
+    expect(service.creates, 1);
+    expect(photoApi.requests, isEmpty);
+  });
+
+  testWidgets(
+    'Düzenlemede kayıtlı fotoğraf görülür, kaldırılır ve yenisi eklenir',
+    (tester) async {
+      const url = '/api/ilanlar/$listingId/fotograf';
+      final ilan = Ilan.fromJson({
+        ...listingJson(),
+        'tur': 'Kayip',
+        'kategoriId': 'lost-category',
+        'bulusmaTarihi': null,
+        'fotografUrl': url,
+      });
+      service.items = [ilan];
+      await listings.load();
+      photoApi.imageBytes = _testPng;
+
+      await mount(tester, CreateListingScreen(ilan: ilan));
+      expect(find.text('Kayıtlı fotoğraf'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(photoApi.requests.single.method, 'GET');
+      expect(photoApi.requests.single.path, url);
+
+      await press(tester, find.text('Kayıtlı fotoğrafı kaldır'));
+      expect(photoApi.requests, hasLength(1));
+      photoApi.imageBytes = null;
+      photoApi.status = 204;
+      await press(tester, find.text('Kaldır'));
+      expect(photoApi.requests.last.method, 'DELETE');
+      expect(listings.ilanlar.single.fotografUrl, isNull);
+
+      await selectPhoto(tester, _replacementPng);
+      photoApi.status = 201;
+      photoApi.body = {'fotografUrl': url};
+      await press(tester, find.text('Değişiklikleri Kaydet'));
+      expect(service.creates, 0);
+      expect(photoApi.requests.last.method, 'POST');
+      expect(photoApi.requests.last.path, url);
+      expect(listings.ilanlar.single.fotografUrl, url);
+      expect(find.text('Ekranı aç'), findsOneWidget);
+    },
+  );
 
   testWidgets('Sosyal ilanda gelecek zaman seçilmeden istek gönderilmez', (
     tester,
@@ -239,6 +345,26 @@ void main() {
     expect(service.savedRequest!.baslik, 'Güncellenen ilan');
     expect(listings.ilanlar.single.baslik, 'Güncellenen ilan');
     expect(find.text('Ekranı aç'), findsOneWidget);
+  });
+
+  testWidgets('Kayıtlı buluntu fotoğrafı detayda mevcut oturumla gösterilir', (
+    tester,
+  ) async {
+    const url = '/api/ilanlar/$listingId/fotograf';
+    final ilan = service.items.single.copyWith(
+      tur: IlanTuru.buluntu,
+      fotografUrl: url,
+      clearBulusmaTarihi: true,
+    );
+    service.items = [ilan];
+    photoApi.imageBytes = _testPng;
+
+    await mount(tester, ListingDetailScreen(ilan: ilan));
+    expect(find.byType(Image), findsOneWidget);
+    final download = photoApi.requests.single;
+    expect(download.method, 'GET');
+    expect(download.path, url);
+    expect(download.headers['Authorization'], 'Bearer test-session');
   });
 
   testWidgets('Detay API den okunur; sahibine düzenleme ve silme gösterilir', (

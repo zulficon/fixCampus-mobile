@@ -11,18 +11,22 @@ class ListingPhotoPicker extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.picker,
+    this.onPickingChanged,
   });
 
   final ListingPhoto? value;
   final ValueChanged<ListingPhoto?> onChanged;
   final bool enabled;
   final ImagePicker? picker;
+  final ValueChanged<bool>? onPickingChanged;
 
   @override
   State<ListingPhotoPicker> createState() => _ListingPhotoPickerState();
 }
 
 class _ListingPhotoPickerState extends State<ListingPhotoPicker> {
+  static const _maxPhotoSide = 1080.0;
+
   late final ImagePicker _picker = widget.picker ?? ImagePicker();
   bool _picking = false;
   String? _error;
@@ -33,9 +37,13 @@ class _ListingPhotoPickerState extends State<ListingPhotoPicker> {
       _picking = true;
       _error = null;
     });
+    widget.onPickingChanged?.call(true);
     try {
       final file = await _picker.pickImage(
         source: source,
+        maxWidth: _maxPhotoSide,
+        maxHeight: _maxPhotoSide,
+        imageQuality: 85,
         requestFullMetadata: false,
       );
       if (!mounted || file == null) return;
@@ -61,7 +69,10 @@ class _ListingPhotoPickerState extends State<ListingPhotoPicker> {
         setState(() => _error = 'Fotoğraf seçilemedi. Tekrar deneyin.');
       }
     } finally {
-      if (mounted) setState(() => _picking = false);
+      if (mounted) {
+        setState(() => _picking = false);
+        widget.onPickingChanged?.call(false);
+      }
     }
   }
 

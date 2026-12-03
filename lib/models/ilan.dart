@@ -15,6 +15,7 @@ class Ilan {
     required this.durum,
     required this.olusturulmaTarihi,
     this.haritaUrl,
+    this.fotografUrl,
     this.katilimciSayisi = 0,
     this.katiliyor = false,
   });
@@ -27,6 +28,7 @@ class Ilan {
   final IlanTuru tur;
   final String yer;
   final String? haritaUrl;
+  final String? fotografUrl;
   final DateTime? bulusmaTarihi;
   final IlanDurumu durum;
   final DateTime olusturulmaTarihi;
@@ -77,6 +79,10 @@ class Ilan {
       haritaUrl: json['haritaUrl'] is String
           ? json['haritaUrl'] as String
           : null,
+      fotografUrl: switch (json['fotografUrl']) {
+        final String url when url.trim().isNotEmpty => url.trim(),
+        _ => null,
+      },
       bulusmaTarihi: JsonFields.nullableDateTime(json, 'bulusmaTarihi'),
       durum: IlanDurumu.fromJson(JsonFields.string(json, 'durum')),
       olusturulmaTarihi: JsonFields.dateTime(json, 'olusturulmaTarihi'),
@@ -94,6 +100,7 @@ class Ilan {
     'tur': tur.apiValue,
     'yer': yer,
     if (haritaUrl != null) 'haritaUrl': haritaUrl,
+    if (fotografUrl != null) 'fotografUrl': fotografUrl,
     'bulusmaTarihi': bulusmaTarihi?.toUtc().toIso8601String(),
     'durum': durum.apiValue,
     'olusturulmaTarihi': olusturulmaTarihi.toUtc().toIso8601String(),
@@ -109,6 +116,8 @@ class Ilan {
     String? aciklama,
     IlanTuru? tur,
     String? yer,
+    String? fotografUrl,
+    bool clearFotografUrl = false,
     DateTime? bulusmaTarihi,
     bool clearBulusmaTarihi = false,
     IlanDurumu? durum,
@@ -124,6 +133,7 @@ class Ilan {
     tur: tur ?? this.tur,
     yer: yer ?? this.yer,
     haritaUrl: yer == null || yer == this.yer ? haritaUrl : null,
+    fotografUrl: clearFotografUrl ? null : fotografUrl ?? this.fotografUrl,
     bulusmaTarihi: clearBulusmaTarihi
         ? null
         : (bulusmaTarihi ?? this.bulusmaTarihi),

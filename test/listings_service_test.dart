@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixcampus_mobile/core/network/api_client.dart';
 import 'package:fixcampus_mobile/models/models.dart';
+import 'package:fixcampus_mobile/providers/listings_provider.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'support/listings_fakes.dart';
@@ -14,6 +15,7 @@ class ListingsAdapter implements HttpClientAdapter {
   Object? body;
   DioExceptionType? failure;
   String? raw;
+  Uint8List? imageBytes;
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -23,6 +25,15 @@ class ListingsAdapter implements HttpClientAdapter {
     requests.add(options);
     if (failure != null) {
       throw DioException(requestOptions: options, type: failure!);
+    }
+    if (imageBytes case final bytes?) {
+      return ResponseBody.fromBytes(
+        bytes,
+        status,
+        headers: {
+          'content-type': ['image/png'],
+        },
+      );
     }
     return ResponseBody.fromString(
       raw ?? (status == 204 ? '' : jsonEncode(body)),
@@ -52,6 +63,21 @@ void main() {
     );
   });
   tearDown(() => dio.close());
+
+  test('Fotoğraf servisi ortak API istemcisinden otomatik kurulur', () async {
+    final provider = ListingsProvider(service: service);
+    addTearDown(provider.dispose);
+    final image = Uint8List.fromList([1, 2, 3]);
+    adapter.imageBytes = image;
+
+    expect(provider.supportsListingPhotos, isTrue);
+    expect(await provider.getListingPhoto(listingId), image);
+    expect(adapter.requests.single.path, '/api/ilanlar/$listingId/fotograf');
+    expect(
+      adapter.requests.single.headers['Authorization'],
+      'Bearer first-token',
+    );
+  });
 
   test('Çözüldü işlemi oturumla yapılır ve güncel durum okunur', () async {
     adapter.body = {

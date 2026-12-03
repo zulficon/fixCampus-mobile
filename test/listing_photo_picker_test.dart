@@ -15,6 +15,7 @@ const _bluePng =
 
 class _Picker extends ImagePicker {
   final sources = <ImageSource>[];
+  final resizeOptions = <(double?, double?, int?)>[];
   XFile? next;
 
   @override
@@ -27,6 +28,7 @@ class _Picker extends ImagePicker {
     bool requestFullMetadata = true,
   }) async {
     sources.add(source);
+    resizeOptions.add((maxWidth, maxHeight, imageQuality));
     return next;
   }
 }
@@ -40,7 +42,8 @@ void main() {
       name: 'photo.png',
       mimeType: 'image/png',
     );
-    final oversize = XFile.fromData(Uint8List(ListingPhoto.maxBytes + 1));
+    const limit = 5 * 1024 * 1024;
+    final oversize = XFile.fromData(Uint8List(limit + 1));
     final truncated = XFile.fromData(base64Decode(_redPng).sublist(0, 12));
     for (final file in [disguised, oversize, truncated]) {
       await expectLater(
@@ -48,6 +51,8 @@ void main() {
         throwsA(isA<ListingPhotoException>()),
       );
     }
+    final atLimit = XFile.fromData(base64Decode(_redPng), length: limit);
+    expect((await ListingPhoto.read(atLimit)).contentType, 'image/png');
   });
 
   testWidgets('Kamera seçimi galerinin yerini alır, iptal ve hatada korunur', (
@@ -87,6 +92,7 @@ void main() {
     expect(selected?.bytes, base64Decode(_redPng));
     await pick('Fotoğraf çek', _bluePng);
     expect(picker.sources, [ImageSource.gallery, ImageSource.camera]);
+    expect(picker.resizeOptions, [(1080.0, 1080.0, 85), (1080.0, 1080.0, 85)]);
     expect(selected?.bytes, base64Decode(_bluePng));
     expect(find.byType(Image), findsOneWidget);
 
