@@ -306,6 +306,9 @@ class ListingsProvider extends ChangeNotifier {
     return result;
   }
 
+  Future<Ilan> resolveLostFound(String id) =>
+      _save(() => _requireService().resolveLostFound(id), _applyListing);
+
   Future<Ilan> setParticipation(String id, {required bool attending}) => _save(
     () => _requireService().setParticipation(id, attending: attending),
     (listing) {

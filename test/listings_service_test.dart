@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixcampus_mobile/core/network/api_client.dart';
+import 'package:fixcampus_mobile/models/models.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'support/listings_fakes.dart';
@@ -51,6 +52,24 @@ void main() {
     );
   });
   tearDown(() => dio.close());
+
+  test('Çözüldü işlemi oturumla yapılır ve güncel durum okunur', () async {
+    adapter.body = {
+      ...listingJson(),
+      'tur': 'Buluntu',
+      'durum': 'Cozuldu',
+      'bulusmaTarihi': null,
+    };
+    final listing = await service.resolveLostFound(listingId);
+
+    expect(listing.tur, IlanTuru.buluntu);
+    expect(listing.durum, IlanDurumu.cozuldu);
+    final request = adapter.requests.single;
+    expect(request.method, 'PUT');
+    expect(request.path, '/api/ilanlar/$listingId/cozuldu');
+    expect(request.headers['Authorization'], 'Bearer first-token');
+    expect(request.data, isNull);
+  });
 
   test(
     'Kişisel liste geçmiş buluşmayı giriş belirteciyle ayrı uçtan alır',

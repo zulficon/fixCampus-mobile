@@ -52,8 +52,8 @@ class StatusBadge extends StatelessWidget {
       (IlanTuru.kayip, _, _) => ('Kayıp', AppTheme.lostTint, AppTheme.lostDark),
       (IlanTuru.buluntu, _, _) => (
         'Buluntu',
-        AppTheme.primaryTint,
-        AppTheme.primaryDark,
+        AppTheme.foundTint,
+        AppTheme.foundDark,
       ),
       (_, IlanDurumu.aktif, _) => (
         'Aktif',

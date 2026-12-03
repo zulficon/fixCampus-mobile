@@ -102,6 +102,37 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     if (mounted && changed == true) await _load();
   }
 
+  Future<void> _resolveLostFound() async {
+    if (!_checkAccess(ListingMutation.update)) return;
+    final ilan = _ilan!;
+    final provider = context.read<ListingsProvider>();
+    if (provider.isSaving ||
+        ilan.tur == IlanTuru.sosyal ||
+        ilan.durum != IlanDurumu.aktif) {
+      return;
+    }
+
+    final session = provider.sessionRevision;
+    try {
+      final updated = await provider.resolveLostFound(ilan.id);
+      if (mounted && session == provider.sessionRevision) {
+        setState(() => _ilan = updated);
+      }
+    } catch (error) {
+      if (mounted && session == provider.sessionRevision) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiException
+                  ? error.message
+                  : 'İlan durumu kaydedilemedi. Tekrar deneyin.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   bool _checkAccess(ListingMutation action) {
     final access = listingAccess(
       context.read<AuthProvider>(),
@@ -465,6 +496,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
+                          if (ilan.tur != IlanTuru.sosyal &&
+                              ilan.durum == IlanDurumu.aktif) ...[
+                            AppButton(
+                              label: 'Çözüldü olarak işaretle',
+                              icon: Icons.check_circle_outline,
+                              onPressed:
+                                  provider.isSaving ? null : _resolveLostFound,
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           AppButton(
                             label: 'İlanı Düzenle',
                             icon: Icons.edit_outlined,
