@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:fixcampus_mobile/models/models.dart';
 import 'package:fixcampus_mobile/utils/listing_search_filter.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
@@ -83,6 +84,8 @@ class FakeListingsService implements ListingsService {
   Object? error;
   Completer<List<Ilan>>? pendingList;
   Completer<List<Ilan>>? pendingMyListings;
+  Completer<void>? pendingStatusChange;
+  Uint8List? photoBytes;
   List<Ilan>? personalItems;
   Completer<Ilan>? pendingCreate;
   SaveListingRequest? savedRequest;
@@ -108,7 +111,8 @@ class FakeListingsService implements ListingsService {
   @override
   Future<List<Ilan>> getMyListings() async {
     check();
-    return pendingMyListings?.future ?? List.unmodifiable(personalItems ?? items);
+    return pendingMyListings?.future ??
+        List.unmodifiable(personalItems ?? items);
   }
 
   @override
@@ -119,10 +123,24 @@ class FakeListingsService implements ListingsService {
   }
 
   @override
-  Future<Ilan> resolveLostFound(String id) async {
+  Future<Uint8List> getListingPhoto(String id) async {
     check();
+    return photoBytes!;
+  }
+
+  @override
+  Future<Ilan> resolveLostFound(String id) =>
+      _setLostFoundStatus(id, IlanDurumu.cozuldu);
+
+  @override
+  Future<Ilan> reopenLostFound(String id) =>
+      _setLostFoundStatus(id, IlanDurumu.aktif);
+
+  Future<Ilan> _setLostFoundStatus(String id, IlanDurumu status) async {
+    check();
+    await pendingStatusChange?.future;
     final index = items.indexWhere((item) => item.id == id);
-    return items[index] = items[index].copyWith(durum: IlanDurumu.cozuldu);
+    return items[index] = items[index].copyWith(durum: status);
   }
 
   @override

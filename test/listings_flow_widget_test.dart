@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +13,8 @@ import 'package:fixcampus_mobile/screens/listings/listing_detail_screen.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'package:fixcampus_mobile/services/local_profile_storage.dart';
+import 'package:fixcampus_mobile/widgets/app_button.dart';
+import 'package:fixcampus_mobile/widgets/listing_card.dart';
 import 'auth_provider_test.dart' show FakeAuthService;
 import 'support/listings_fakes.dart';
 
@@ -177,6 +182,157 @@ void main() {
     expect(find.text('İlanı Düzenle'), findsOneWidget);
     expect(find.text('İlanı Sil'), findsOneWidget);
     expect(find.text('Yer: Kampüs'), findsOneWidget);
+  });
+
+  testWidgets('Durum değişikliği onay ister ve kendi düğmesinde yüklenir', (
+    tester,
+  ) async {
+    final lost = service.items.single.copyWith(
+      tur: IlanTuru.kayip,
+      clearBulusmaTarihi: true,
+    );
+    service.items = [lost];
+    await mount(tester, ListingDetailScreen(ilan: lost));
+
+    const resolveLabel = 'Çözüldü olarak işaretle';
+    const reopenLabel = 'Yeniden aktif et';
+    Future<void> openConfirmation(String label) async {
+      final button = find.text(label);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirm(String label) async {
+      await tester.tap(find.widgetWithText(TextButton, label));
+      await tester.pump();
+    }
+
+    await openConfirmation(resolveLabel);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
+    expect(service.items.single.durum, IlanDurumu.aktif);
+
+    final pending = service.pendingStatusChange = Completer<void>();
+    await openConfirmation(resolveLabel);
+    await confirm(resolveLabel);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton &&
+            widget.label == resolveLabel &&
+            widget.isLoading,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('İlanı Sil'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'İlanı Sil'),
+          )
+          .onPressed,
+      isNull,
+    );
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(listings.ilanlar.single.durum, IlanDurumu.cozuldu);
+
+    await openConfirmation(reopenLabel);
+    await confirm(reopenLabel);
+    await tester.pumpAndSettle();
+    expect(listings.ilanlar.single.durum, IlanDurumu.aktif);
+    expect(find.text(resolveLabel), findsOneWidget);
+  });
+
+  testWidgets('409 durum çakışması güncel ilanı yeniden yükler', (
+    tester,
+  ) async {
+    final lost = service.items.single.copyWith(
+      tur: IlanTuru.kayip,
+      clearBulusmaTarihi: true,
+    );
+    service.items = [lost];
+    await mount(tester, ListingDetailScreen(ilan: lost));
+
+    const resolveLabel = 'Çözüldü olarak işaretle';
+    final action = find.text(resolveLabel);
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    final pending = service.pendingStatusChange = Completer<void>();
+    await tester.tap(find.widgetWithText(TextButton, resolveLabel));
+    await tester.pump();
+
+    service.items = [lost.copyWith(durum: IlanDurumu.cozuldu)];
+    const message = 'İlan bu durum değişikliğine uygun değil.';
+    pending.completeError(
+      const ListingApiException(ApiFailure.http, message, statusCode: 409),
+    );
+    await tester.pumpAndSettle();
+
+    expect(service.detailsRead, 2);
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Yeniden aktif et'), findsOneWidget);
+    expect(find.text(resolveLabel), findsNothing);
+  });
+
+  testWidgets('İlan kartı ve detay API fotoğraf adresini görüntüye bağlar', (
+    tester,
+  ) async {
+    const photoUrl = 'https://example.com/test-listing.jpg';
+    final ilan = Ilan.fromJson({...listingJson(), 'fotografUrl': photoUrl});
+    service.items = [ilan];
+    Finder photo() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is NetworkImage &&
+          (widget.image as NetworkImage).url == photoUrl,
+    );
+
+    await mount(tester, ListingDetailScreen(ilan: ilan));
+    expect(photo(), findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListingCard(ilan: ilan, onTap: () {}),
+        ),
+      ),
+    );
+    expect(photo(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Fotoğraf yüklenemedi.'), findsOneWidget);
+    expect(find.text(ilan.baslik), findsOneWidget);
+  });
+
+  testWidgets('Korumalı fotoğraf kartta ve detayda API üzerinden açılır', (
+    tester,
+  ) async {
+    final ilan = Ilan.fromJson({
+      ...listingJson(),
+      'fotografUrl': '/api/ilanlar/$listingId/fotograf',
+    });
+    service.items = [ilan];
+    service.photoBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+    );
+    final photo = find.byWidgetPredicate(
+      (widget) => widget is Image && widget.image is MemoryImage,
+    );
+
+    await mount(tester, ListingDetailScreen(ilan: ilan));
+    expect(photo, findsOneWidget);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: listings,
+        child: MaterialApp(
+          home: Scaffold(body: ListingCard(ilan: ilan, onTap: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(photo, findsOneWidget);
   });
 
   testWidgets('İkinci hesap başkasının ilanında sahip düğmelerini görmez', (

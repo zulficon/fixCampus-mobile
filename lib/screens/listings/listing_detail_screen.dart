@@ -13,6 +13,7 @@ import '../../widgets/listing_expiry_boundary.dart';
 import '../../services/api_exception.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/listing_photo.dart';
 import '../../widgets/status_badge.dart';
 
 class ListingDetailScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Ilan? _ilan;
   String? _error;
   bool _loading = true;
+  ListingMutation? _pendingManagementAction;
 
   @override
   void initState() {
@@ -58,7 +60,10 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   }
 
   Future<void> _delete() async {
+    final provider = context.read<ListingsProvider>();
+    if (_pendingManagementAction != null || provider.isSaving) return;
     if (!_checkAccess(ListingMutation.delete)) return;
+    final session = provider.sessionRevision;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -76,19 +81,30 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         ],
       ),
     );
-    if (!mounted || confirmed != true) return;
+    if (!mounted ||
+        confirmed != true ||
+        session != provider.sessionRevision ||
+        provider.isSaving ||
+        _pendingManagementAction != null) {
+      return;
+    }
     if (!_checkAccess(ListingMutation.delete)) return;
+    setState(() => _pendingManagementAction = ListingMutation.delete);
     try {
-      await context.read<ListingsProvider>().deleteListing(widget.ilan.id);
-      if (mounted) Navigator.pop(context);
+      await provider.deleteListing(widget.ilan.id);
+      if (mounted && session == provider.sessionRevision) {
+        Navigator.pop(context);
+      }
     } catch (e) {
-      if (mounted) {
+      if (mounted && session == provider.sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e is ApiException ? e.message : 'İlan silinemedi.'),
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _pendingManagementAction = null);
     }
   }
 
@@ -102,19 +118,56 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     if (mounted && changed == true) await _load();
   }
 
-  Future<void> _resolveLostFound() async {
+  Future<void> _setLostFoundStatus() async {
     if (!_checkAccess(ListingMutation.update)) return;
     final ilan = _ilan!;
     final provider = context.read<ListingsProvider>();
-    if (provider.isSaving ||
+    if (_pendingManagementAction != null ||
+        provider.isSaving ||
         ilan.tur == IlanTuru.sosyal ||
-        ilan.durum != IlanDurumu.aktif) {
+        (ilan.durum != IlanDurumu.aktif && ilan.durum != IlanDurumu.cozuldu)) {
       return;
     }
 
+    final resolved = ilan.durum == IlanDurumu.aktif;
     final session = provider.sessionRevision;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          resolved
+              ? 'İlan çözüldü olarak işaretlensin mi?'
+              : 'İlan yeniden aktif edilsin mi?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              resolved ? 'Çözüldü olarak işaretle' : 'Yeniden aktif et',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        session != provider.sessionRevision ||
+        provider.isSaving ||
+        _pendingManagementAction != null ||
+        _ilan?.durum != ilan.durum) {
+      return;
+    }
+    if (!_checkAccess(ListingMutation.update)) return;
+
+    setState(() => _pendingManagementAction = ListingMutation.update);
     try {
-      final updated = await provider.resolveLostFound(ilan.id);
+      final updated = resolved
+          ? await provider.resolveLostFound(ilan.id)
+          : await provider.reopenLostFound(ilan.id);
       if (mounted && session == provider.sessionRevision) {
         setState(() => _ilan = updated);
       }
@@ -129,7 +182,15 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             ),
           ),
         );
+        if (error is ApiException &&
+            (error.statusCode == 403 ||
+                error.statusCode == 404 ||
+                error.statusCode == 409)) {
+          await _load();
+        }
       }
+    } finally {
+      if (mounted) setState(() => _pendingManagementAction = null);
     }
   }
 
@@ -266,6 +327,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         ilan != null &&
         listingAccess(auth, ListingMutation.update, listing: ilan) ==
             RoleAccess.allowed;
+    final managementBusy =
+        provider.isSaving || _pendingManagementAction != null;
 
     final kategori = ilan != null
         ? provider.kategoriler.where((k) => k.id == ilan.kategoriId)
@@ -367,6 +430,12 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
+
+                  ListingPhoto(
+                    url: ilan.fotografUrl,
+                    height: 240,
+                    fit: BoxFit.contain,
+                  ),
 
                   // Konum ve Buluşma Zamanı Bilgi Kartı
                   Container(
@@ -497,27 +566,38 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                           ),
                           const SizedBox(height: 12),
                           if (ilan.tur != IlanTuru.sosyal &&
-                              ilan.durum == IlanDurumu.aktif) ...[
+                              (ilan.durum == IlanDurumu.aktif ||
+                                  ilan.durum == IlanDurumu.cozuldu)) ...[
                             AppButton(
-                              label: 'Çözüldü olarak işaretle',
-                              icon: Icons.check_circle_outline,
-                              onPressed:
-                                  provider.isSaving ? null : _resolveLostFound,
+                              label: ilan.durum == IlanDurumu.aktif
+                                  ? 'Çözüldü olarak işaretle'
+                                  : 'Yeniden aktif et',
+                              icon: ilan.durum == IlanDurumu.aktif
+                                  ? Icons.check_circle_outline
+                                  : Icons.restore,
+                              isLoading:
+                                  _pendingManagementAction ==
+                                  ListingMutation.update,
+                              onPressed: managementBusy
+                                  ? null
+                                  : _setLostFoundStatus,
                             ),
                             const SizedBox(height: 10),
                           ],
                           AppButton(
                             label: 'İlanı Düzenle',
                             icon: Icons.edit_outlined,
-                            onPressed: provider.isSaving ? null : _edit,
+                            onPressed: managementBusy ? null : _edit,
                           ),
                           const SizedBox(height: 10),
                           AppButton(
                             label: 'İlanı Sil',
                             icon: Icons.delete_outline,
                             isOutlined: true,
-                            isLoading: provider.isSaving,
-                            onPressed: _delete,
+                            isLoading:
+                                _pendingManagementAction ==
+                                ListingMutation.delete,
+                            onPressed: managementBusy ? null : _delete,
                           ),
                         ],
                       ),

@@ -15,6 +15,7 @@ class Ilan {
     required this.durum,
     required this.olusturulmaTarihi,
     this.haritaUrl,
+    this.fotografUrl,
     this.katilimciSayisi = 0,
     this.katiliyor = false,
   });
@@ -27,6 +28,7 @@ class Ilan {
   final IlanTuru tur;
   final String yer;
   final String? haritaUrl;
+  final String? fotografUrl;
   final DateTime? bulusmaTarihi;
   final IlanDurumu durum;
   final DateTime olusturulmaTarihi;
@@ -63,6 +65,7 @@ class Ilan {
   factory Ilan.fromJson(Map<String, dynamic> json) {
     final count = json['katilimciSayisi'] ?? 0;
     final attending = json['katiliyor'] ?? false;
+    final photo = json['fotografUrl'];
     if (count is! int || count < 0 || attending is! bool) {
       throw const FormatException('Geçersiz katılım bilgisi.');
     }
@@ -76,6 +79,9 @@ class Ilan {
       yer: JsonFields.string(json, 'yer'),
       haritaUrl: json['haritaUrl'] is String
           ? json['haritaUrl'] as String
+          : null,
+      fotografUrl: photo is String && photo.trim().isNotEmpty
+          ? photo.trim()
           : null,
       bulusmaTarihi: JsonFields.nullableDateTime(json, 'bulusmaTarihi'),
       durum: IlanDurumu.fromJson(JsonFields.string(json, 'durum')),
@@ -94,6 +100,7 @@ class Ilan {
     'tur': tur.apiValue,
     'yer': yer,
     if (haritaUrl != null) 'haritaUrl': haritaUrl,
+    if (fotografUrl != null) 'fotografUrl': fotografUrl,
     'bulusmaTarihi': bulusmaTarihi?.toUtc().toIso8601String(),
     'durum': durum.apiValue,
     'olusturulmaTarihi': olusturulmaTarihi.toUtc().toIso8601String(),
@@ -124,6 +131,7 @@ class Ilan {
     tur: tur ?? this.tur,
     yer: yer ?? this.yer,
     haritaUrl: yer == null || yer == this.yer ? haritaUrl : null,
+    fotografUrl: fotografUrl,
     bulusmaTarihi: clearBulusmaTarihi
         ? null
         : (bulusmaTarihi ?? this.bulusmaTarihi),

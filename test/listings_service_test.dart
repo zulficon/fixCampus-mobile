@@ -14,6 +14,7 @@ class ListingsAdapter implements HttpClientAdapter {
   Object? body;
   DioExceptionType? failure;
   String? raw;
+  List<int>? bytes;
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -23,6 +24,13 @@ class ListingsAdapter implements HttpClientAdapter {
     requests.add(options);
     if (failure != null) {
       throw DioException(requestOptions: options, type: failure!);
+    }
+    if (bytes case final image?) {
+      return ResponseBody.fromBytes(
+        image,
+        status,
+        headers: {'content-type': ['image/png']},
+      );
     }
     return ResponseBody.fromString(
       raw ?? (status == 204 ? '' : jsonEncode(body)),
@@ -69,6 +77,38 @@ void main() {
     expect(request.path, '/api/ilanlar/$listingId/cozuldu');
     expect(request.headers['Authorization'], 'Bearer first-token');
     expect(request.data, isNull);
+  });
+
+  test('Yeniden aktif etme güncel durumu ve fotoğraf adresini taşır', () async {
+    const photo = 'https://example.com/listing.jpg';
+    adapter.body = {
+      ...listingJson(),
+      'tur': 'Kayip',
+      'bulusmaTarihi': null,
+      'fotografUrl': photo,
+    };
+
+    final listing = await service.reopenLostFound(listingId);
+
+    expect(adapter.requests.single.method, 'PUT');
+    expect(adapter.requests.single.path, '/api/ilanlar/$listingId/aktif');
+    expect(listing.durum, IlanDurumu.aktif);
+    expect(listing.fotografUrl, photo);
+    expect(listing.copyWith().toJson()['fotografUrl'], photo);
+    expect(Ilan.fromJson(listingJson()).fotografUrl, isNull);
+  });
+
+  test('Korumalı fotoğraf güncel Bearer ile bayt olarak alınır', () async {
+    adapter.bytes = [1, 2, 3];
+    token = 'refreshed-token';
+
+    expect(await service.getListingPhoto(listingId), [1, 2, 3]);
+    final request = adapter.requests.single;
+    expect(request.method, 'GET');
+    expect(request.path, '/api/ilanlar/$listingId/fotograf');
+    expect(request.headers['Authorization'], 'Bearer refreshed-token');
+    expect(request.responseType, ResponseType.bytes);
+    expect(request.followRedirects, isFalse);
   });
 
   test(
