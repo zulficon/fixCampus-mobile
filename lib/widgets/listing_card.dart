@@ -35,6 +35,7 @@ class ListingCard extends StatelessWidget {
               ListingPhoto(
                 url: ilan.fotografUrl,
                 height: 140,
+                decodeSize: 840,
                 fit: BoxFit.cover,
               ),
               // Rozetler

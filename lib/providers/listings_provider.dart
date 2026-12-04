@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
 import '../models/models.dart';
 import '../services/api_exception.dart';
+import '../services/listing_photo_cache.dart';
 import '../services/listings_service.dart';
 
 /// Ortak Web API'den okunan ilanlar ve yalnızca onaylanan değişiklikler.
@@ -10,6 +12,7 @@ class ListingsProvider extends ChangeNotifier {
   ListingsProvider({ListingsService? service}) : _service = service;
 
   final ListingsService? _service;
+  final _photos = ListingPhotoCache();
   List<Kategori> _kategoriler = [];
   List<Ilan> _ilanlar = [];
   List<Ilan> _myListings = [];
@@ -57,6 +60,7 @@ class ListingsProvider extends ChangeNotifier {
     if (_userId == userId) return;
     _userId = userId;
     final version = ++_sessionVersion;
+    _photos.clear();
     ++_loadVersion;
     _ilanlar = [];
     _hasLoaded = false;
@@ -196,11 +200,14 @@ class ListingsProvider extends ChangeNotifier {
   Future<Ilan> createListing(SaveListingRequest request) =>
       _save(() => _requireService().createListing(request), _applyListing);
 
-  Future<Uint8List> getListingPhoto(String id) async {
+  Future<Uint8List> getListingPhoto(String id) {
     final session = _sessionVersion;
-    final bytes = await _requireService().getListingPhoto(id);
-    _checkSession(session);
-    return bytes;
+    return _photos.get(id, () async {
+      _checkSession(session);
+      final bytes = await _requireService().getListingPhoto(id);
+      _checkSession(session);
+      return bytes;
+    });
   }
 
   Future<Ilan> updateListing(String id, SaveListingRequest request) =>
@@ -256,6 +263,7 @@ class ListingsProvider extends ChangeNotifier {
   }
 
   void _removeListing(String id) {
+    _photos.remove(id);
     _participationUpdates.remove(id);
     _ilanlar.removeWhere((item) => item.id == id);
     ++_myListingsRevision;
@@ -313,6 +321,7 @@ class ListingsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _photos.clear();
     super.dispose();
   }
 }

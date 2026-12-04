@@ -15,6 +15,8 @@ import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'package:fixcampus_mobile/services/local_profile_storage.dart';
 import 'package:fixcampus_mobile/widgets/app_button.dart';
 import 'package:fixcampus_mobile/widgets/listing_card.dart';
+import 'package:fixcampus_mobile/widgets/listing_photo.dart';
+
 import 'auth_provider_test.dart' show FakeAuthService;
 import 'support/listings_fakes.dart';
 
@@ -278,21 +280,11 @@ void main() {
     expect(find.text(resolveLabel), findsNothing);
   });
 
-  testWidgets('İlan kartı ve detay API fotoğraf adresini görüntüye bağlar', (
+  testWidgets('Harici fotoğraf yüklenmezse ilan kartı görünür kalır', (
     tester,
   ) async {
     const photoUrl = 'https://example.com/test-listing.jpg';
     final ilan = Ilan.fromJson({...listingJson(), 'fotografUrl': photoUrl});
-    service.items = [ilan];
-    Finder photo() => find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is NetworkImage &&
-          (widget.image as NetworkImage).url == photoUrl,
-    );
-
-    await mount(tester, ListingDetailScreen(ilan: ilan));
-    expect(photo(), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -300,13 +292,16 @@ void main() {
         ),
       ),
     );
-    expect(photo(), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Fotoğraf yüklenemedi.'), findsOneWidget);
+    expect(
+      tester.widget<ListingPhoto>(find.byType(ListingPhoto)).url,
+      photoUrl,
+    );
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
     expect(find.text(ilan.baslik), findsOneWidget);
   });
 
-  testWidgets('Korumalı fotoğraf kartta ve detayda API üzerinden açılır', (
+  testWidgets('Kart ve detay korumalı fotoğrafı bir kez indirir', (
     tester,
   ) async {
     final ilan = Ilan.fromJson({
@@ -318,7 +313,10 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
     );
     final photo = find.byWidgetPredicate(
-      (widget) => widget is Image && widget.image is MemoryImage,
+      (widget) =>
+          widget is Image &&
+          widget.image is ResizeImage &&
+          (widget.image as ResizeImage).imageProvider is MemoryImage,
     );
 
     await mount(tester, ListingDetailScreen(ilan: ilan));
@@ -327,13 +325,41 @@ void main() {
       ChangeNotifierProvider.value(
         value: listings,
         child: MaterialApp(
-          home: Scaffold(body: ListingCard(ilan: ilan, onTap: () {})),
+          home: Scaffold(
+            body: ListingCard(ilan: ilan, onTap: () {}),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(photo, findsOneWidget);
+    final resized = tester.widget<Image>(photo).image as ResizeImage;
+    expect(resized.width, 840);
+    expect(resized.height, 840);
+    expect(service.photosRead, 1);
+
+    listings.setSession(authService.userId);
+    await tester.pumpAndSettle();
+    expect(photo, findsOneWidget);
+    expect(service.photosRead, 2);
   });
+
+  test(
+    'Eşzamanlı istekler birleşir ve başarısız fotoğraf tekrar istenebilir',
+    () async {
+      service.error = StateError('Fotoğraf geçici olarak alınamadı.');
+      final first = listings.getListingPhoto(listingId);
+      final second = listings.getListingPhoto(listingId);
+      expect(identical(first, second), isTrue);
+      await expectLater(first, throwsStateError);
+      expect(service.photosRead, 1);
+
+      service.error = null;
+      service.photoBytes = base64Decode('AQID');
+      expect(await listings.getListingPhoto(listingId), [1, 2, 3]);
+      expect(service.photosRead, 2);
+    },
+  );
 
   testWidgets('İkinci hesap başkasının ilanında sahip düğmelerini görmez', (
     tester,

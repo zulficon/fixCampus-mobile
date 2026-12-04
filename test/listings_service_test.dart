@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixcampus_mobile/core/network/api_client.dart';
 import 'package:fixcampus_mobile/models/models.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
+
 import 'support/listings_fakes.dart';
 
 class ListingsAdapter implements HttpClientAdapter {
@@ -15,6 +17,7 @@ class ListingsAdapter implements HttpClientAdapter {
   DioExceptionType? failure;
   String? raw;
   List<int>? bytes;
+  int? contentLength;
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -29,7 +32,11 @@ class ListingsAdapter implements HttpClientAdapter {
       return ResponseBody.fromBytes(
         image,
         status,
-        headers: {'content-type': ['image/png']},
+        headers: {
+          'content-type': ['image/png'],
+          if (contentLength case final length?)
+            Headers.contentLengthHeader: [length.toString()],
+        },
       );
     }
     return ResponseBody.fromString(
@@ -107,8 +114,30 @@ void main() {
     expect(request.method, 'GET');
     expect(request.path, '/api/ilanlar/$listingId/fotograf');
     expect(request.headers['Authorization'], 'Bearer refreshed-token');
-    expect(request.responseType, ResponseType.bytes);
+    expect(request.responseType, ResponseType.stream);
     expect(request.followRedirects, isFalse);
+  });
+
+  test('Fotoğrafın bildirilen veya gelen boyutu 5 MB ile sınırlıdır', () async {
+    const limit = 5 * 1024 * 1024;
+    final invalid = throwsA(
+      isA<ListingApiException>().having(
+        (error) => error.kind,
+        'kind',
+        ApiFailure.invalidResponse,
+      ),
+    );
+
+    adapter.bytes = [1];
+    adapter.contentLength = limit + 1;
+    await expectLater(service.getListingPhoto(listingId), invalid);
+
+    adapter.contentLength = null;
+    adapter.bytes = Uint8List(limit + 1);
+    await expectLater(service.getListingPhoto(listingId), invalid);
+
+    adapter.bytes = Uint8List(limit);
+    expect((await service.getListingPhoto(listingId)).length, limit);
   });
 
   test(

@@ -6,6 +6,7 @@ import '../core/constants/api_endpoints.dart';
 import '../core/network/api_client.dart';
 import '../models/models.dart';
 import 'api_exception.dart';
+import 'listing_photo_download.dart';
 import 'listing_query.dart';
 
 export 'listing_query.dart';
@@ -112,21 +113,12 @@ class ApiListingsService implements ListingsService {
   );
 
   @override
-  Future<Uint8List> getListingPhoto(String id) => _request(
-    () => api.dio.get<Object>(
+  Future<Uint8List> getListingPhoto(String id) => _withApiErrors(
+    () => downloadListingPhoto(
+      api.dio,
       '${_path(id)}/fotograf',
-      options: Options(
-        responseType: ResponseType.bytes,
-        followRedirects: false,
-      ),
+      followRedirects: false,
     ),
-    (data) {
-      if (data is List<int> && data.isNotEmpty) {
-        return data is Uint8List ? data : Uint8List.fromList(data);
-      }
-      throw const FormatException('Fotoğraf içeriği boş veya geçersiz.');
-    },
-    200,
   );
 
   @override
@@ -215,13 +207,25 @@ class ApiListingsService implements ListingsService {
     int expectedStatus, {
     String forbiddenMessage = 'Bu işlem için yetkiniz yok.',
     String conflictMessage = 'Bu ilan katılıma açık değil.',
-  }) async {
-    try {
+  }) => _withApiErrors(
+    () async {
       final response = await send();
       if (response.statusCode != expectedStatus) {
         throw const FormatException('Beklenmeyen HTTP yanıtı.');
       }
       return decode(response.data);
+    },
+    forbiddenMessage: forbiddenMessage,
+    conflictMessage: conflictMessage,
+  );
+
+  Future<T> _withApiErrors<T>(
+    Future<T> Function() run, {
+    String forbiddenMessage = 'Bu işlem için yetkiniz yok.',
+    String conflictMessage = 'Bu ilan katılıma açık değil.',
+  }) async {
+    try {
+      return await run();
     } on FormatException {
       throw const ListingApiException(
         ApiFailure.invalidResponse,

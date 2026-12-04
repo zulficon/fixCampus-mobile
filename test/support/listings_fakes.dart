@@ -90,6 +90,7 @@ class FakeListingsService implements ListingsService {
   Completer<Ilan>? pendingCreate;
   SaveListingRequest? savedRequest;
   int detailsRead = 0;
+  int photosRead = 0;
   int creates = 0;
   int deletes = 0;
   void check() {
@@ -124,6 +125,7 @@ class FakeListingsService implements ListingsService {
 
   @override
   Future<Uint8List> getListingPhoto(String id) async {
+    photosRead++;
     check();
     return photoBytes!;
   }
