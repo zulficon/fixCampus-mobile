@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import 'listing_photo.dart';
 import 'status_badge.dart';
 
 class ListingCard extends StatelessWidget {
@@ -31,6 +32,11 @@ class ListingCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ListingPhoto(
+                url: ilan.fotografUrl,
+                height: 140,
+                fit: BoxFit.cover,
+              ),
               // Rozetler
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

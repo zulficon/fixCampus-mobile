@@ -208,6 +208,13 @@ class ListingsProvider extends ChangeNotifier {
   Future<Ilan> createListing(SaveListingRequest request) =>
       _save(() => _requireService().createListing(request), _applyListing);
 
+  Future<Uint8List> getListingPhoto(String id) async {
+    final session = _sessionVersion;
+    final bytes = await _requireService().getListingPhoto(id);
+    _checkSession(session);
+    return bytes;
+  }
+
   Future<Ilan> updateListing(String id, SaveListingRequest request) =>
       _save(() => _requireService().updateListing(id, request), _applyListing);
 
@@ -229,13 +236,6 @@ class ListingsProvider extends ChangeNotifier {
       }
     }, (result) => _applyPhotoUrl(id, result.url));
     return result.added;
-  }
-
-  Future<Uint8List?> getListingPhoto(String id) async {
-    final session = _sessionVersion;
-    final photo = await _requirePhotoService().download(id);
-    _checkSession(session);
-    return photo;
   }
 
   Future<void> removeListingPhoto(String id) => _save<void>(
@@ -354,6 +354,9 @@ class ListingsProvider extends ChangeNotifier {
 
   Future<Ilan> resolveLostFound(String id) =>
       _save(() => _requireService().resolveLostFound(id), _applyListing);
+
+  Future<Ilan> reopenLostFound(String id) =>
+      _save(() => _requireService().reopenLostFound(id), _applyListing);
 
   Future<Ilan> setParticipation(String id, {required bool attending}) => _save(
     () => _requireService().setParticipation(id, attending: attending),

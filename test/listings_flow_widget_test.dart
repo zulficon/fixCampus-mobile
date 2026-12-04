@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,10 +15,14 @@ import 'package:fixcampus_mobile/providers/listings_provider.dart';
 import 'package:fixcampus_mobile/screens/listings/create_listing_screen.dart';
 import 'package:fixcampus_mobile/screens/listings/listing_detail_screen.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
-import 'package:fixcampus_mobile/services/listing_photo_selection.dart';
+import 'package:fixcampus_mobile/services/listing_photo_selection.dart'
+    as photo_selection;
 import 'package:fixcampus_mobile/services/listing_photos_service.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 import 'package:fixcampus_mobile/services/local_profile_storage.dart';
+import 'package:fixcampus_mobile/widgets/app_button.dart';
+import 'package:fixcampus_mobile/widgets/listing_card.dart';
+import 'package:fixcampus_mobile/widgets/listing_photo.dart';
 import 'package:fixcampus_mobile/widgets/listing_photo_picker.dart';
 import 'auth_provider_test.dart' show FakeAuthService;
 import 'listings_service_test.dart' show ListingsAdapter;
@@ -129,7 +134,7 @@ void main() {
 
   Future<void> selectPhoto(WidgetTester tester, Uint8List bytes) async {
     final photo = await tester.runAsync(
-      () => ListingPhoto.read(XFile.fromData(bytes)),
+      () => photo_selection.ListingPhoto.read(XFile.fromData(bytes)),
     );
     expect(photo, isNotNull);
     tester
@@ -273,17 +278,15 @@ void main() {
       });
       service.items = [ilan];
       await listings.load();
-      photoApi.imageBytes = _testPng;
+      service.photoBytes = _testPng;
 
       await mount(tester, CreateListingScreen(ilan: ilan));
       expect(find.text('Kayıtlı fotoğraf'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
-      expect(photoApi.requests.single.method, 'GET');
-      expect(photoApi.requests.single.path, url);
+      expect(photoApi.requests, isEmpty);
 
       await press(tester, find.text('Kayıtlı fotoğrafı kaldır'));
-      expect(photoApi.requests, hasLength(1));
-      photoApi.imageBytes = null;
+      expect(photoApi.requests, isEmpty);
       photoApi.status = 204;
       await press(tester, find.text('Kaldır'));
       expect(photoApi.requests.last.method, 'DELETE');
@@ -347,24 +350,24 @@ void main() {
     expect(find.text('Ekranı aç'), findsOneWidget);
   });
 
-  testWidgets('Kayıtlı buluntu fotoğrafı detayda mevcut oturumla gösterilir', (
+  testWidgets('Düzenleme ekranı doğrudan fotoğraf adresini kullanır', (
     tester,
   ) async {
-    const url = '/api/ilanlar/$listingId/fotograf';
+    const url =
+        'https://example.com/storage/v1/object/sign/ilan-fotograflari/defter.png'
+        '?token=test-token';
     final ilan = service.items.single.copyWith(
       tur: IlanTuru.buluntu,
+      kategoriId: 'found-category',
       fotografUrl: url,
       clearBulusmaTarihi: true,
     );
     service.items = [ilan];
-    photoApi.imageBytes = _testPng;
 
-    await mount(tester, ListingDetailScreen(ilan: ilan));
-    expect(find.byType(Image), findsOneWidget);
-    final download = photoApi.requests.single;
-    expect(download.method, 'GET');
-    expect(download.path, url);
-    expect(download.headers['Authorization'], 'Bearer test-session');
+    await mount(tester, CreateListingScreen(ilan: ilan));
+
+    expect(tester.widget<ListingPhoto>(find.byType(ListingPhoto)).url, url);
+    expect(photoApi.requests, isEmpty);
   });
 
   testWidgets('Detay API den okunur; sahibine düzenleme ve silme gösterilir', (
@@ -375,6 +378,157 @@ void main() {
     expect(find.text('İlanı Düzenle'), findsOneWidget);
     expect(find.text('İlanı Sil'), findsOneWidget);
     expect(find.text('Yer: Kampüs'), findsOneWidget);
+  });
+
+  testWidgets('Durum değişikliği onay ister ve kendi düğmesinde yüklenir', (
+    tester,
+  ) async {
+    final lost = service.items.single.copyWith(
+      tur: IlanTuru.kayip,
+      clearBulusmaTarihi: true,
+    );
+    service.items = [lost];
+    await mount(tester, ListingDetailScreen(ilan: lost));
+
+    const resolveLabel = 'Çözüldü olarak işaretle';
+    const reopenLabel = 'Yeniden aktif et';
+    Future<void> openConfirmation(String label) async {
+      final button = find.text(label);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirm(String label) async {
+      await tester.tap(find.widgetWithText(TextButton, label));
+      await tester.pump();
+    }
+
+    await openConfirmation(resolveLabel);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
+    expect(service.items.single.durum, IlanDurumu.aktif);
+
+    final pending = service.pendingStatusChange = Completer<void>();
+    await openConfirmation(resolveLabel);
+    await confirm(resolveLabel);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton &&
+            widget.label == resolveLabel &&
+            widget.isLoading,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('İlanı Sil'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'İlanı Sil'),
+          )
+          .onPressed,
+      isNull,
+    );
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(listings.ilanlar.single.durum, IlanDurumu.cozuldu);
+
+    await openConfirmation(reopenLabel);
+    await confirm(reopenLabel);
+    await tester.pumpAndSettle();
+    expect(listings.ilanlar.single.durum, IlanDurumu.aktif);
+    expect(find.text(resolveLabel), findsOneWidget);
+  });
+
+  testWidgets('409 durum çakışması güncel ilanı yeniden yükler', (
+    tester,
+  ) async {
+    final lost = service.items.single.copyWith(
+      tur: IlanTuru.kayip,
+      clearBulusmaTarihi: true,
+    );
+    service.items = [lost];
+    await mount(tester, ListingDetailScreen(ilan: lost));
+
+    const resolveLabel = 'Çözüldü olarak işaretle';
+    final action = find.text(resolveLabel);
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    final pending = service.pendingStatusChange = Completer<void>();
+    await tester.tap(find.widgetWithText(TextButton, resolveLabel));
+    await tester.pump();
+
+    service.items = [lost.copyWith(durum: IlanDurumu.cozuldu)];
+    const message = 'İlan bu durum değişikliğine uygun değil.';
+    pending.completeError(
+      const ListingApiException(ApiFailure.http, message, statusCode: 409),
+    );
+    await tester.pumpAndSettle();
+
+    expect(service.detailsRead, 2);
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Yeniden aktif et'), findsOneWidget);
+    expect(find.text(resolveLabel), findsNothing);
+  });
+
+  testWidgets('İlan kartı ve detay API fotoğraf adresini görüntüye bağlar', (
+    tester,
+  ) async {
+    const photoUrl = 'https://example.com/test-listing.jpg';
+    final ilan = Ilan.fromJson({...listingJson(), 'fotografUrl': photoUrl});
+    service.items = [ilan];
+    Finder photo() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is NetworkImage &&
+          (widget.image as NetworkImage).url == photoUrl,
+    );
+
+    await mount(tester, ListingDetailScreen(ilan: ilan));
+    expect(photo(), findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListingCard(ilan: ilan, onTap: () {}),
+        ),
+      ),
+    );
+    expect(photo(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Fotoğraf yüklenemedi.'), findsOneWidget);
+    expect(find.text(ilan.baslik), findsOneWidget);
+  });
+
+  testWidgets('Korumalı fotoğraf kartta ve detayda API üzerinden açılır', (
+    tester,
+  ) async {
+    final ilan = Ilan.fromJson({
+      ...listingJson(),
+      'fotografUrl': '/api/ilanlar/$listingId/fotograf',
+    });
+    service.items = [ilan];
+    service.photoBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+    );
+    final photo = find.byWidgetPredicate(
+      (widget) => widget is Image && widget.image is MemoryImage,
+    );
+
+    await mount(tester, ListingDetailScreen(ilan: ilan));
+    expect(photo, findsOneWidget);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: listings,
+        child: MaterialApp(
+          home: Scaffold(body: ListingCard(ilan: ilan, onTap: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(photo, findsOneWidget);
   });
 
   testWidgets('İkinci hesap başkasının ilanında sahip düğmelerini görmez', (

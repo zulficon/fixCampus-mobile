@@ -65,6 +65,7 @@ class Ilan {
   factory Ilan.fromJson(Map<String, dynamic> json) {
     final count = json['katilimciSayisi'] ?? 0;
     final attending = json['katiliyor'] ?? false;
+    final photo = json['fotografUrl'];
     if (count is! int || count < 0 || attending is! bool) {
       throw const FormatException('Geçersiz katılım bilgisi.');
     }
@@ -79,10 +80,9 @@ class Ilan {
       haritaUrl: json['haritaUrl'] is String
           ? json['haritaUrl'] as String
           : null,
-      fotografUrl: switch (json['fotografUrl']) {
-        final String url when url.trim().isNotEmpty => url.trim(),
-        _ => null,
-      },
+      fotografUrl: photo is String && photo.trim().isNotEmpty
+          ? photo.trim()
+          : null,
       bulusmaTarihi: JsonFields.nullableDateTime(json, 'bulusmaTarihi'),
       durum: IlanDurumu.fromJson(JsonFields.string(json, 'durum')),
       olusturulmaTarihi: JsonFields.dateTime(json, 'olusturulmaTarihi'),

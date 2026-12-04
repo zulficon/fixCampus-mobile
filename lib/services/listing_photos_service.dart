@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 
 import '../core/constants/api_endpoints.dart';
@@ -41,33 +39,6 @@ class ListingPhotosService {
         'Fotoğraf yüklemesi doğrulanamadı. Tekrar deneyin.',
       );
     } on DioException catch (error) {
-      throw _failure(error);
-    }
-  }
-
-  Future<Uint8List?> download(String id) async {
-    try {
-      final response = await api.dio.get<List<int>>(
-        _path(id),
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: {Headers.acceptHeader: 'image/*'},
-          followRedirects: false,
-        ),
-      );
-      final bytes = response.data;
-      if (response.statusCode == 200 &&
-          bytes != null &&
-          bytes.isNotEmpty &&
-          bytes.length <= ListingPhoto.maxBytes) {
-        return bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
-      }
-      throw const ApiException(
-        ApiFailure.invalidResponse,
-        'Fotoğraf açılamadı.',
-      );
-    } on DioException catch (error) {
-      if (error.response?.statusCode == 404) return null;
       throw _failure(error);
     }
   }

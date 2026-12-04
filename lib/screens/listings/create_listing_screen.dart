@@ -9,11 +9,11 @@ import '../../security/role_session_policy.dart';
 import '../../theme/app_theme.dart';
 import '../../validation/listing_validator.dart';
 import '../../services/api_exception.dart';
-import '../../services/listing_photo_selection.dart';
+import '../../services/listing_photo_selection.dart' as photo_selection;
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/listing_photo.dart';
 import '../../widgets/listing_photo_picker.dart';
-import '../../widgets/listing_photo_view.dart';
 import '../../widgets/listings_load_status.dart';
 import '../../widgets/meeting_date_time_picker.dart';
 import '../../widgets/meeting_location_picker.dart';
@@ -41,7 +41,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   bool _saving = false;
   bool _pickingPhoto = false;
   String? _photoOwnerId;
-  ListingPhoto? _photo;
+  photo_selection.ListingPhoto? _photo;
   String? _savedListingId;
   String? _savedPhotoUrl;
   int? _photoSession;
@@ -502,9 +502,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
-                  ListingPhotoView(
+                  ListingPhoto(
                     key: ValueKey((session, original.id, savedPhotoUrl)),
-                    listingId: original.id,
+                    url: savedPhotoUrl,
+                    height: 216,
+                    fit: BoxFit.contain,
                   ),
                   TextButton.icon(
                     onPressed: busy ? null : _removeSavedPhoto,

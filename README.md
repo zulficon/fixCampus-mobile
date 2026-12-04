@@ -63,6 +63,11 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 ### Altıncı hafta
 
 - **Berna Kalkan:** Kayıp ve Buluntu etiketleri ilan kartlarında ve detayda gösterilir. İlan sahibi detaydan “Çözüldü olarak işaretle” işlemini yapabilir. Uygulama, .NET API yanıtıyla ilan detayını ve listeleri günceller.
+- **Zülfikar Durak**, Kayıp ve Buluntu ilanlarına galeriden veya kameradan tek
+  fotoğraf seçme, önizleme ve API üzerinden yükleme ekledi. JPG, PNG ve WebP
+  için 5 MiB sınırı uygulanır. Yükleme hata verirse fotoğraf değiştirilip aynı
+  ilana tekrar gönderilebilir. Kayıtlı fotoğraf düzenleme ekranında görülebilir
+  ve kaldırılabilir.
 
 ## Uygulama ekranları
 

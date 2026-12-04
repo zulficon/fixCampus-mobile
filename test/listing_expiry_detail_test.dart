@@ -59,6 +59,8 @@ void main() {
     await tester.ensureVisible(resolve);
     await tester.tap(resolve);
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Çözüldü olarak işaretle'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Çözüldü', skipOffstage: false), findsOneWidget);
     expect(resolve, findsNothing);

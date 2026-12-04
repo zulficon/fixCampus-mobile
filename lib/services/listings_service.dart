@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../core/constants/api_endpoints.dart';
@@ -46,10 +48,12 @@ abstract class ListingsService {
 
   Future<ListingPage> searchListings(ListingQuery query);
   Future<Ilan> getListing(String id);
+  Future<Uint8List> getListingPhoto(String id);
   Future<Ilan> createListing(SaveListingRequest request);
   Future<Ilan> updateListing(String id, SaveListingRequest request);
   Future<void> deleteListing(String id);
   Future<Ilan> resolveLostFound(String id);
+  Future<Ilan> reopenLostFound(String id);
   Future<Ilan> setParticipation(String id, {required bool attending});
 }
 
@@ -108,6 +112,24 @@ class ApiListingsService implements ListingsService {
   );
 
   @override
+  Future<Uint8List> getListingPhoto(String id) => _request(
+    () => api.dio.get<Object>(
+      '${_path(id)}/fotograf',
+      options: Options(
+        responseType: ResponseType.bytes,
+        followRedirects: false,
+      ),
+    ),
+    (data) {
+      if (data is List<int> && data.isNotEmpty) {
+        return data is Uint8List ? data : Uint8List.fromList(data);
+      }
+      throw const FormatException('Fotoğraf içeriği boş veya geçersiz.');
+    },
+    200,
+  );
+
+  @override
   Future<Ilan> createListing(SaveListingRequest request) => _request(
     () => api.dio.post<Object>(ApiEndpoints.listings, data: request.toJson()),
     (data) => Ilan.fromJson(_object(data)),
@@ -123,21 +145,31 @@ class ApiListingsService implements ListingsService {
   );
 
   @override
-  Future<void> deleteListing(String id) =>
-      _request<void>(
-        () => api.dio.delete<Object>(_path(id)),
-        (_) {},
-        204,
-        conflictMessage: 'İlan değişti. Güncel ilanı açıp tekrar deneyin.',
-      );
+  Future<void> deleteListing(String id) => _request<void>(
+    () => api.dio.delete<Object>(_path(id)),
+    (_) {},
+    204,
+    conflictMessage: 'İlan değişti. Güncel ilanı açıp tekrar deneyin.',
+  );
 
   @override
-  Future<Ilan> resolveLostFound(String id) => _request(
-    () => api.dio.put<Object>('${_path(id)}/cozuldu'),
+  Future<Ilan> resolveLostFound(String id) =>
+      _setLostFoundStatus(id, resolved: true);
+
+  @override
+  Future<Ilan> reopenLostFound(String id) =>
+      _setLostFoundStatus(id, resolved: false);
+
+  Future<Ilan> _setLostFoundStatus(
+    String id, {
+    required bool resolved,
+  }) => _request(
+    () => api.dio.put<Object>('${_path(id)}/${resolved ? 'cozuldu' : 'aktif'}'),
     (data) => Ilan.fromJson(_object(data)),
     200,
-    forbiddenMessage: 'İlanı yalnızca sahibi çözüldü olarak işaretleyebilir.',
-    conflictMessage: 'İlanın güncel durumu çözüldü olarak işaretlemeye uygun değil.',
+    forbiddenMessage: 'İlanın durumunu yalnızca sahibi değiştirebilir.',
+    conflictMessage:
+        'İlan bu durum değişikliğine uygun değil. Güncel durumunu kontrol edin.',
   );
 
   @override
