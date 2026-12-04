@@ -116,6 +116,8 @@ class Ilan {
     String? aciklama,
     IlanTuru? tur,
     String? yer,
+    String? fotografUrl,
+    bool clearFotografUrl = false,
     DateTime? bulusmaTarihi,
     bool clearBulusmaTarihi = false,
     IlanDurumu? durum,
@@ -131,7 +133,7 @@ class Ilan {
     tur: tur ?? this.tur,
     yer: yer ?? this.yer,
     haritaUrl: yer == null || yer == this.yer ? haritaUrl : null,
-    fotografUrl: fotografUrl,
+    fotografUrl: clearFotografUrl ? null : fotografUrl ?? this.fotografUrl,
     bulusmaTarihi: clearBulusmaTarihi
         ? null
         : (bulusmaTarihi ?? this.bulusmaTarihi),

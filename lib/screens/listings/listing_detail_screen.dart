@@ -110,12 +110,19 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   Future<void> _edit() async {
     if (!_checkAccess(ListingMutation.update)) return;
+    final provider = context.read<ListingsProvider>();
+    final session = provider.sessionRevision;
+    final revision = provider.dataRevision;
     final changed = await Navigator.pushNamed(
       context,
       AppRoutes.editListing,
       arguments: _ilan,
     );
-    if (mounted && changed == true) await _load();
+    if (mounted &&
+        session == provider.sessionRevision &&
+        (changed == true || revision != provider.dataRevision)) {
+      await _load();
+    }
   }
 
   Future<void> _setLostFoundStatus() async {

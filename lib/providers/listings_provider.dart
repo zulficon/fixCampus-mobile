@@ -5,14 +5,26 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_exception.dart';
 import '../services/listing_photo_cache.dart';
+import '../services/listing_photo_selection.dart';
+import '../services/listing_photos_service.dart';
 import '../services/listings_service.dart';
 
 /// Ortak Web API'den okunan ilanlar ve yalnızca onaylanan değişiklikler.
 class ListingsProvider extends ChangeNotifier {
-  ListingsProvider({ListingsService? service}) : _service = service;
+  ListingsProvider({
+    ListingsService? service,
+    ListingPhotosService? photoService,
+  }) : _service = service,
+       _photoService =
+           photoService ??
+           (service is ApiListingsService
+               ? ListingPhotosService(service.api)
+               : null);
 
   final ListingsService? _service;
   final _photos = ListingPhotoCache();
+  final Map<String, int> _photoVersions = {};
+  final ListingPhotosService? _photoService;
   List<Kategori> _kategoriler = [];
   List<Ilan> _ilanlar = [];
   List<Ilan> _myListings = [];
@@ -36,6 +48,8 @@ class ListingsProvider extends ChangeNotifier {
   int get dataRevision => _dataVersion;
   int get queryRevision => _queryVersion;
   bool get isInitializing => _isLoading && !_hasLoaded;
+  bool get supportsListingPhotos => _photoService != null;
+  int photoRevisionOf(String id) => _photoVersions[id] ?? 0;
 
   Ilan withCurrentParticipation(Ilan listing) {
     final updated = _participationUpdates[listing.id];
@@ -61,6 +75,7 @@ class ListingsProvider extends ChangeNotifier {
     _userId = userId;
     final version = ++_sessionVersion;
     _photos.clear();
+    _photoVersions.clear();
     ++_loadVersion;
     _ilanlar = [];
     _hasLoaded = false;
@@ -213,6 +228,31 @@ class ListingsProvider extends ChangeNotifier {
   Future<Ilan> updateListing(String id, SaveListingRequest request) =>
       _save(() => _requireService().updateListing(id, request), _applyListing);
 
+  /// False dönerse sunucu bu ilanda zaten kayıtlı bir fotoğraf olduğunu doğruladı.
+  Future<bool> uploadListingPhoto(String id, ListingPhoto photo) async {
+    final photos = _requirePhotoService();
+    final session = _sessionVersion;
+    final result = await _save(() async {
+      try {
+        return (url: await photos.upload(id, photo), added: true);
+      } on ApiException catch (error) {
+        if (error.statusCode != 409) rethrow;
+        _checkSession(session);
+        // Başarılı isteğin yanıtı kaybolmuş olabilir. İlandaki kaydı doğrula.
+        final listing = await _requireService().getListing(id);
+        final url = listing.fotografUrl;
+        if (url == null) rethrow;
+        return (url: url, added: false);
+      }
+    }, (result) => _applyPhotoUrl(id, result.url));
+    return result.added;
+  }
+
+  Future<void> removeListingPhoto(String id) => _save<void>(
+    () => _requirePhotoService().delete(id),
+    (_) => _applyPhotoUrl(id, null),
+  );
+
   Future<void> deleteListing(String id) => _save<void>(
     () => _requireService().deleteListing(id),
     (_) => _removeListing(id),
@@ -249,6 +289,10 @@ class ListingsProvider extends ChangeNotifier {
     if (index < 0) {
       _ilanlar = [ilan, ..._ilanlar];
     } else {
+      if (_ilanlar[index].fotografUrl != ilan.fotografUrl) {
+        _photos.remove(ilan.id);
+        _photoVersions[ilan.id] = (_photoVersions[ilan.id] ?? 0) + 1;
+      }
       _ilanlar[index] = ilan;
     }
   }
@@ -262,8 +306,24 @@ class ListingsProvider extends ChangeNotifier {
     if (listing.durum != IlanDurumu.gizli) _myListings.insert(0, listing);
   }
 
+  void _applyPhotoUrl(String id, String? url) {
+    _photos.remove(id);
+    _photoVersions[id] = (_photoVersions[id] ?? 0) + 1;
+    ++_myListingsRevision;
+    for (final listings in [_ilanlar, _myListings]) {
+      final index = listings.indexWhere((listing) => listing.id == id);
+      if (index >= 0) {
+        listings[index] = listings[index].copyWith(
+          fotografUrl: url,
+          clearFotografUrl: url == null,
+        );
+      }
+    }
+  }
+
   void _removeListing(String id) {
     _photos.remove(id);
+    _photoVersions.remove(id);
     _participationUpdates.remove(id);
     _ilanlar.removeWhere((item) => item.id == id);
     ++_myListingsRevision;
@@ -275,6 +335,13 @@ class ListingsProvider extends ChangeNotifier {
       (throw const ApiException(
         ApiFailure.connection,
         'İlan servisi yapılandırılmamış.',
+      ));
+
+  ListingPhotosService _requirePhotoService() =>
+      _photoService ??
+      (throw const ApiException(
+        ApiFailure.connection,
+        'Fotoğraf servisi yapılandırılmamış.',
       ));
 
   bool _isCurrent(int version) => !_disposed && version == _sessionVersion;
@@ -322,6 +389,7 @@ class ListingsProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _photos.clear();
+    _photoVersions.clear();
     super.dispose();
   }
 }

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixcampus_mobile/core/network/api_client.dart';
 import 'package:fixcampus_mobile/models/models.dart';
+import 'package:fixcampus_mobile/providers/listings_provider.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
 
@@ -67,6 +68,20 @@ void main() {
     );
   });
   tearDown(() => dio.close());
+
+  test('Fotoğraf servisi ortak API istemcisinden otomatik kurulur', () async {
+    final provider = ListingsProvider(service: service);
+    addTearDown(provider.dispose);
+    adapter.status = 204;
+
+    expect(provider.supportsListingPhotos, isTrue);
+    await provider.removeListingPhoto(listingId);
+
+    final request = adapter.requests.single;
+    expect(request.method, 'DELETE');
+    expect(request.path, '/api/ilanlar/$listingId/fotograf');
+    expect(request.headers['Authorization'], 'Bearer first-token');
+  });
 
   test('Çözüldü işlemi oturumla yapılır ve güncel durum okunur', () async {
     adapter.body = {
