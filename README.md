@@ -68,6 +68,12 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
   için 5 MiB sınırı uygulanır. Yükleme hata verirse fotoğraf değiştirilip aynı
   ilana tekrar gönderilebilir. Kayıtlı fotoğraf düzenleme ekranında görülebilir
   ve kaldırılabilir.
+- **Berke Mahmut Acar:** İlan oluşturma ve düzenleme formuna kayıp-buluntu
+  hızlı etiket seçicisi (`LostFoundTagSelector` — *“Kaybettim”* / *“Buldum”*),
+  düzenleme modunda API ile senkronize *“Aktif”* / *“Çözüldü”* durum seçicisi
+  (`LostFoundStatusSelector`), türe duyarlı başlık/yer ipuçları ve Kayıp-Buluntu
+  akışından ön seçili ilan verme yönlendirmesi eklendi; fotoğraf değişiminde
+  `ListingPhotoCache` geçersizleştirme uyumu sağlandı.
 
 ## Uygulama ekranları
 

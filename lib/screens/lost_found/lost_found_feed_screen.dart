@@ -220,7 +220,11 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
                                     label: 'İlan ver',
                                     variant: AppButtonVariant.create,
                                     fullWidth: false,
-                                    onPressed: () => Navigator.pushNamed(context, AppRoutes.createListing),
+                                    onPressed: () => Navigator.pushNamed(
+                                      context,
+                                      AppRoutes.createListing,
+                                      arguments: _filterTur ?? IlanTuru.buluntu,
+                                    ),
                                   ),
                                 ],
                               ),

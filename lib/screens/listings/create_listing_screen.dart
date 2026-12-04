@@ -15,13 +15,20 @@ import '../../widgets/app_button.dart';
 import '../../widgets/listing_photo.dart';
 import '../../widgets/listing_photo_picker.dart';
 import '../../widgets/listings_load_status.dart';
+import '../../widgets/lost_found_tag_selector.dart';
 import '../../widgets/meeting_date_time_picker.dart';
 import '../../widgets/meeting_location_picker.dart';
 
 /// Mevcut ilan formunun ortak API'ye bağlanan oluşturma/düzenleme akışı.
 class CreateListingScreen extends StatefulWidget {
-  const CreateListingScreen({super.key, this.ilan, this.nowProvider});
+  const CreateListingScreen({
+    super.key,
+    this.ilan,
+    this.initialTur,
+    this.nowProvider,
+  });
   final Ilan? ilan;
+  final IlanTuru? initialTur;
   final DateTime Function()? nowProvider;
 
   @override
@@ -34,6 +41,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   late final TextEditingController _aciklama;
   late final TextEditingController _yer;
   late IlanTuru _tur;
+  late IlanDurumu _durum;
   String? _kategoriId;
   DateTime? _tarih;
   String? _error;
@@ -43,6 +51,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   String? _photoOwnerId;
   photo_selection.ListingPhoto? _photo;
   String? _savedListingId;
+  IlanDurumu? _savedStatus;
   String? _savedPhotoUrl;
   int? _photoSession;
   static const _validator = ListingValidator();
@@ -60,10 +69,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     _baslik = TextEditingController(text: ilan?.baslik);
     _aciklama = TextEditingController(text: ilan?.aciklama);
     _yer = TextEditingController(text: ilan?.yer);
-    _tur = ilan?.tur ?? IlanTuru.sosyal;
+    _tur = ilan?.tur ?? widget.initialTur ?? IlanTuru.sosyal;
+    _durum = ilan?.durum ?? IlanDurumu.aktif;
     _kategoriId = ilan?.kategoriId;
     _tarih = ilan?.bulusmaTarihi?.toLocal();
     _savedPhotoUrl = ilan?.fotografUrl;
+    _savedStatus = ilan?.durum;
   }
 
   @override
@@ -79,6 +90,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       _photo = null;
       _pickingPhoto = false;
       _savedListingId = null;
+      _savedStatus = widget.ilan?.durum;
     }
     if (_access(auth) != RoleAccess.allowed) _pickingPhoto = false;
   }
@@ -93,6 +105,33 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
 
   DateTime _now() =>
       widget.nowProvider != null ? widget.nowProvider!() : DateTime.now();
+
+  void _selectTur(IlanTuru value) {
+    if (_tur == value) return;
+    setState(() {
+      _tur = value;
+      if (_tur == IlanTuru.sosyal) {
+        _photo = null;
+        _durum = widget.ilan?.durum ?? IlanDurumu.aktif;
+      }
+      _kategoriId = null;
+      _tarih = null;
+      _error = null;
+      _dateError = null;
+    });
+  }
+
+  String get _titleHint => switch (_tur) {
+    IlanTuru.sosyal => 'Örn: Final Çalışma Grubu',
+    IlanTuru.kayip => 'Örn: Siyah Deri Cüzdan / Öğrenci Kartı',
+    IlanTuru.buluntu => 'Örn: Mavi Şeffaf Dosya / Anahtarlık',
+  };
+
+  String get _locationHint => switch (_tur) {
+    IlanTuru.sosyal => 'Örn: Merkez Kütüphane 2. Kat',
+    IlanTuru.kayip => 'Örn: Mühendislik Kantini (Son görüldüğü yer)',
+    IlanTuru.buluntu => 'Örn: Yemekhane Danışma (Bulunduğu / teslim yeri)',
+  };
 
   void _onMeetingDateChanged(DateTime? date) {
     setState(() {
@@ -147,6 +186,21 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
             : await provider.updateListing(original.id, request);
         if (!mounted || session != provider.sessionRevision) return;
         savedId = saved.id;
+        _savedStatus = saved.durum;
+      }
+      if (original != null && _tur != IlanTuru.sosyal) {
+        final currentStatus = _savedStatus ?? original.durum;
+        if (_durum == IlanDurumu.cozuldu &&
+            currentStatus == IlanDurumu.aktif) {
+          final resolved = await provider.resolveLostFound(savedId);
+          if (!mounted || session != provider.sessionRevision) return;
+          _savedStatus = resolved.durum;
+        } else if (_durum == IlanDurumu.aktif &&
+            currentStatus == IlanDurumu.cozuldu) {
+          final reopened = await provider.reopenLostFound(savedId);
+          if (!mounted || session != provider.sessionRevision) return;
+          _savedStatus = reopened.durum;
+        }
       }
       if (photo == null) {
         _finishSave();
@@ -207,9 +261,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       _tarih = null;
       _error = null;
       _dateError = null;
-      _tur = IlanTuru.sosyal;
+      _tur = widget.initialTur ?? IlanTuru.sosyal;
+      _durum = IlanDurumu.aktif;
       _photo = null;
       _savedListingId = null;
+      _savedStatus = null;
     });
     ScaffoldMessenger.of(
       context,
@@ -382,26 +438,40 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 ],
                 onChanged: lockFields
                     ? null
-                    : (value) => setState(() {
-                        _tur = value!;
-                        if (_tur == IlanTuru.sosyal) _photo = null;
-                        _kategoriId = null;
-                        _tarih = null;
-                        _error = null;
-                        _dateError = null;
-                      }),
+                    : (value) {
+                        if (value != null) _selectTur(value);
+                      },
               ),
-              const SizedBox(height: 16),
+              if (_tur != IlanTuru.sosyal) ...[
+                const SizedBox(height: 8),
+                LostFoundTagSelector(
+                  selectedTur: _tur,
+                  enabled: !lockFields,
+                  onSelected: _selectTur,
+                ),
+                if (widget.ilan != null &&
+                    (_durum == IlanDurumu.aktif ||
+                        _durum == IlanDurumu.cozuldu)) ...[
+                  const SizedBox(height: 10),
+                  LostFoundStatusSelector(
+                    value: _durum,
+                    tur: _tur,
+                    enabled: !lockFields,
+                    onChanged: (status) => setState(() => _durum = status),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 12),
 
               // İlan Başlığı (TextFormField 0)
               TextFormField(
                 controller: _baslik,
                 enabled: !lockFields,
                 maxLength: 150,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'İlan Başlığı',
-                  hintText: 'Örn: Final Çalışma Grubu / Mavi Defter',
-                  prefixIcon: Icon(
+                  hintText: _titleHint,
+                  prefixIcon: const Icon(
                     Icons.title_outlined,
                     size: 20,
                     color: AppTheme.muted,
@@ -409,7 +479,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 ),
                 validator: _validator.title,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Kategori Dropdown
               DropdownButtonFormField<String>(
@@ -443,17 +513,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                   categories: provider.kategoriler,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Yer (TextFormField 1)
               TextFormField(
                 controller: _yer,
                 enabled: !lockFields,
                 maxLength: 200,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Yer',
-                  hintText: 'Örn: Merkez Kütüphane 2. Kat',
-                  prefixIcon: Icon(
+                  hintText: _locationHint,
+                  prefixIcon: const Icon(
                     Icons.location_on_outlined,
                     size: 20,
                     color: AppTheme.muted,
@@ -461,15 +531,16 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 ),
                 validator: _validator.location,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               MeetingLocationPicker(controller: _yer, enabled: !lockFields),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Açıklama (TextFormField 2)
               TextFormField(
                 controller: _aciklama,
                 enabled: !lockFields,
                 maxLength: 3000,
+                minLines: 3,
                 maxLines: 4,
                 decoration: const InputDecoration(
                   labelText: 'Açıklama',
