@@ -4,6 +4,7 @@ import 'core/network/api_client.dart';
 import 'core/network/web_api_auth_client.dart';
 import 'services/auth_service.dart';
 import 'services/admin_service.dart';
+import 'services/complaint_service.dart';
 import 'services/listings_service.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
       authService: service,
       listingsService: api == null ? null : ApiListingsService(api),
       adminService: api == null ? null : ApiAdminService(api),
+      complaintService: api == null ? null : ApiComplaintService(api),
     ),
   );
 }
@@ -57,10 +59,12 @@ class FixCampusApp extends StatelessWidget {
     this.authService,
     this.listingsService,
     this.adminService,
+    this.complaintService,
   });
   final AuthService? authService;
   final ListingsService? listingsService;
   final AdminService? adminService;
+  final ComplaintService? complaintService;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +74,7 @@ class FixCampusApp extends StatelessWidget {
           create: (_) => AuthProvider(service: authService),
         ),
         Provider<AdminService?>.value(value: adminService),
+        Provider<ComplaintService?>.value(value: complaintService),
         ChangeNotifierProxyProvider<AuthProvider, ListingsProvider>(
           create: (_) => ListingsProvider(service: listingsService),
           update: (_, auth, listings) => listings!
