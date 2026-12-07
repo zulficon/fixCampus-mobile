@@ -48,6 +48,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   String? _dateError;
   bool _saving = false;
   bool _pickingPhoto = false;
+  bool _hadVerifiedAccess = false;
   String? _photoOwnerId;
   photo_selection.ListingPhoto? _photo;
   String? _savedListingId;
@@ -92,7 +93,10 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       _savedListingId = null;
       _savedStatus = widget.ilan?.durum;
     }
-    if (_access(auth) != RoleAccess.allowed) _pickingPhoto = false;
+    final access = _access(auth);
+    if (access != RoleAccess.allowed && access != RoleAccess.checking) {
+      _pickingPhoto = false;
+    }
   }
 
   @override
@@ -325,11 +329,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   @override
   Widget build(BuildContext context) {
     final access = _access(context.watch<AuthProvider>());
-    if (access != RoleAccess.allowed) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('İlan İşlemi')),
-        body: Center(child: Text(listingAccessMessage(access))),
-      );
+    final keepForm =
+        access == RoleAccess.allowed ||
+        (access == RoleAccess.checking && _hadVerifiedAccess);
+    if (access != RoleAccess.checking) {
+      _hadVerifiedAccess = access == RoleAccess.allowed;
     }
     final provider = context.watch<ListingsProvider>();
     final categories = provider.kategoriler
@@ -347,7 +351,8 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     final savedPhotoUrl = _savedPhotoUrl;
     final showCreateAppBar =
         widget.ilan == null && (ModalRoute.of(context)?.canPop ?? false);
-    return Scaffold(
+    final formScaffold = keepForm
+        ? Scaffold(
       appBar: widget.ilan != null
           ? AppBar(title: const Text('İlanı Düzenle'))
           : showCreateAppBar
@@ -679,6 +684,25 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           ),
         ),
       ),
+    )
+        : null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (formScaffold != null)
+          Offstage(
+            offstage: access != RoleAccess.allowed,
+            child: TickerMode(
+              enabled: access == RoleAccess.allowed,
+              child: formScaffold,
+            ),
+          ),
+        if (access != RoleAccess.allowed)
+          Scaffold(
+            appBar: AppBar(title: const Text('İlan İşlemi')),
+            body: Center(child: Text(listingAccessMessage(access))),
+          ),
+      ],
     );
   }
 }

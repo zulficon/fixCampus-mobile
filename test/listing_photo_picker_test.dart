@@ -53,6 +53,20 @@ void main() {
     }
     final atLimit = XFile.fromData(base64Decode(_redPng), length: limit);
     expect((await ListingPhoto.read(atLimit)).contentType, 'image/png');
+    expect(
+      (await ListingPhoto.read(atLimit, useWebDecoder: true)).contentType,
+      'image/png',
+    );
+    await expectLater(
+      ListingPhoto.read(truncated, useWebDecoder: true),
+      throwsA(
+        isA<ListingPhotoException>().having(
+          (e) => e.message,
+          'message',
+          'Fotoğraf açılamadı.',
+        ),
+      ),
+    );
   });
 
   testWidgets('Kamera seçimi galerinin yerini alır, iptal ve hatada korunur', (

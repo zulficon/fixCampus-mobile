@@ -13,6 +13,7 @@ class FakeAuthService implements AuthService {
   bool profileFails = false;
   bool signOutFails = false;
   Completer<void>? pendingSignIn;
+  Completer<void>? profilePending;
   bool confirmEmail = false;
   String name = 'Berke Mahmut Acar';
   String userId = '00000000-0000-0000-0000-000000000001';
@@ -52,6 +53,7 @@ class FakeAuthService implements AuthService {
 
   @override
   Future<Profil> loadProfile() async {
+    if (profilePending != null) await profilePending!.future;
     if (profileFails) throw StateError('API offline');
     if (fail) throw StateError('offline');
     return Profil(

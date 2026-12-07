@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -14,6 +15,7 @@ import 'package:fixcampus_mobile/services/local_profile_storage.dart';
 import 'package:fixcampus_mobile/theme/app_theme.dart';
 import 'package:fixcampus_mobile/widgets/listing_photo_picker.dart';
 import 'package:fixcampus_mobile/widgets/lost_found_tag_selector.dart';
+import 'package:fixcampus_mobile/widgets/role_session_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -314,6 +316,45 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(listings.ilanlar.single.durum, IlanDurumu.aktif);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Galeri dönüşünde anlık oturum doğrulaması seçilen fotoğrafı kaybetmez',
+    (tester) async {
+      await mountScreen(
+        tester,
+        const RoleSessionGuard(
+          child: CreateListingScreen(initialTur: IlanTuru.kayip),
+        ),
+      );
+
+      final pendingRefresh = Completer<void>();
+      authService.profilePending = pendingRefresh;
+      final refresh = auth.initialize();
+      await tester.pump();
+      expect(find.text('Oturum ve rol doğrulanıyor.'), findsOneWidget);
+
+      // Oturum doğrulanırken (offstage) fotoğraf seçimi tamamlanır
+      final pickerFinder = find.byType(
+        ListingPhotoPicker,
+        skipOffstage: false,
+      );
+      expect(pickerFinder, findsOneWidget);
+      final photo = await tester.runAsync(
+        () => photo_selection.ListingPhoto.read(XFile.fromData(_samplePng)),
+      );
+      tester.widget<ListingPhotoPicker>(pickerFinder).onChanged(photo);
+      await tester.pump();
+
+      pendingRefresh.complete();
+      await refresh;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Oturum ve rol doğrulanıyor.'), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Fotoğrafı kaldır'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

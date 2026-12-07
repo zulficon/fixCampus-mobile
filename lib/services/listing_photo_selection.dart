@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:image_picker/image_picker.dart';
 
 /// Doğrulanmış fotoğraf taslağı. Seçim yapılınca ağ isteği gönderilmez.
@@ -8,10 +9,14 @@ class ListingPhoto {
   ListingPhoto._(this.bytes, this.contentType);
 
   static const maxBytes = 5 * 1024 * 1024;
+  static const _maxPixels = 32000000;
   final Uint8List bytes;
   final String contentType;
 
-  static Future<ListingPhoto> read(XFile file) async {
+  static Future<ListingPhoto> read(
+    XFile file, {
+    @visibleForTesting bool? useWebDecoder,
+  }) async {
     if (await file.length() > maxBytes) {
       throw const ListingPhotoException('Fotoğraf en fazla 5 MB olabilir.');
     }
@@ -24,12 +29,17 @@ class ListingPhoto {
       throw const ListingPhotoException('JPG, PNG veya WebP fotoğraf seçin.');
     }
 
+    if (useWebDecoder ?? kIsWeb) {
+      await _validateWithCodec(bytes);
+      return ListingPhoto._(bytes.asUnmodifiableView(), type);
+    }
+
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     ui.ImageDescriptor? descriptor;
     ui.Codec? codec;
     try {
       descriptor = await ui.ImageDescriptor.encoded(buffer);
-      if (descriptor.width * descriptor.height > 32000000) {
+      if (descriptor.width * descriptor.height > _maxPixels) {
         throw const ListingPhotoException('Fotoğrafın çözünürlüğü çok yüksek.');
       }
       // Dosya imzası doğru olsa bile bozuk bir fotoğrafı önizlemeye alma.
@@ -50,6 +60,31 @@ class ListingPhoto {
       buffer.dispose();
     }
     return ListingPhoto._(bytes.asUnmodifiableView(), type);
+  }
+
+  /// Flutter Web'de `ImageDescriptor.width`/`height` desteklenmediği için
+  /// görsel `instantiateImageCodec` üzerinden çözülüp doğrulanır.
+  static Future<void> _validateWithCodec(Uint8List bytes) async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      try {
+        if (frame.image.width * frame.image.height > _maxPixels) {
+          throw const ListingPhotoException(
+            'Fotoğrafın çözünürlüğü çok yüksek.',
+          );
+        }
+      } finally {
+        frame.image.dispose();
+      }
+    } on ListingPhotoException {
+      rethrow;
+    } catch (_) {
+      throw const ListingPhotoException('Fotoğraf açılamadı.');
+    } finally {
+      codec?.dispose();
+    }
   }
 
   static String? _contentType(Uint8List bytes) {
