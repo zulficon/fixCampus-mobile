@@ -78,6 +78,7 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 ### Yedinci hafta
 
 - **Berna Kalkan:** Yönetim servisi; bekleyen şikâyetleri listeleme, incelemeyi kapatma veya uygunsuz ilanı gizleme, kategori ekleme/düzenleme/silme uçlarını kullanır. İstekler ortak API istemcisinden güncel Bearer belirteciyle gönderilir; yönetim servisi uygulama sağlayıcısına eklenmiştir.
+- **Zülfikar Durak:** İlan detayına öğrenci şikâyet formu eklendi. Form nedeni doğrular, isteği mevcut oturumla gönderir ve API hatasında yazılan nedeni korur.
 
 ## Uygulama ekranları
 
@@ -93,7 +94,7 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 İlanlar ve kategoriler ortak ASP.NET Core Web API üzerinden yüklenir.
 Oluşturma, detay okuma, güncelleme ve silme aynı Supabase verisi üzerinde çalışır.
-Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Şikâyet ve bildirimler iskelettir.
+Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Öğrenci şikâyet formu kayıt için `POST /api/sikayetler` ucunu bekler. Bildirimler iskelet aşamasındadır.
 
 ## Çalıştırma
 

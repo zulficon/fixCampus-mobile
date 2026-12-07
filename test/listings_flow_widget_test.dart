@@ -15,6 +15,7 @@ import 'package:fixcampus_mobile/providers/listings_provider.dart';
 import 'package:fixcampus_mobile/screens/listings/create_listing_screen.dart';
 import 'package:fixcampus_mobile/screens/listings/listing_detail_screen.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
+import 'package:fixcampus_mobile/services/complaint_service.dart';
 import 'package:fixcampus_mobile/services/listing_photo_selection.dart'
     as photo_selection;
 import 'package:fixcampus_mobile/services/listing_photos_service.dart';
@@ -34,6 +35,19 @@ final _testPng = base64Decode(
 final _replacementPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj1HwAC+AH6MoIxDAAAAABJRU5ErkJggg==',
 );
+
+class _Complaints implements ComplaintService {
+  final requests = <(String, String)>[];
+  final responses = <Completer<void>>[];
+
+  @override
+  Future<void> submit({required String listingId, required String reason}) {
+    requests.add((listingId, reason));
+    final response = Completer<void>();
+    responses.add(response);
+    return response.future;
+  }
+}
 
 void main() {
   late FakeAuthService authService;
@@ -68,12 +82,17 @@ void main() {
     await authService.events.close();
   });
 
-  Future<void> mount(WidgetTester tester, Widget screen) async {
+  Future<void> mount(
+    WidgetTester tester,
+    Widget screen, {
+    ComplaintService? complaints,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          Provider<ComplaintService?>.value(value: complaints),
           ChangeNotifierProvider.value(value: auth),
           ChangeNotifierProvider.value(value: listings),
         ],
@@ -105,6 +124,91 @@ void main() {
     );
     FocusManager.instance.primaryFocus?.unfocus();
   }
+
+  testWidgets(
+    'Şikâyet formu boş nedeni reddeder, hatada metni korur ve yeniden gönderebilir',
+    (tester) async {
+      authService.userId = 'another-student';
+      await auth.initialize();
+      final listing = service.items.single;
+      final complaints = _Complaints();
+      await mount(
+        tester,
+        ListingDetailScreen(ilan: listing),
+        complaints: complaints,
+      );
+      final open = find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et');
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+
+      final reason = find.byType(TextFormField);
+      final send = find.widgetWithText(FilledButton, 'Gönder');
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.text('Şikâyet nedenini yazın.'), findsOneWidget);
+      expect(complaints.requests, isEmpty);
+      await tester.enterText(reason, '  Yanıltıcı ilan.  ');
+      await tester.tap(send);
+      await tester.pump();
+      expect(complaints.requests, [(listing.id, 'Yanıltıcı ilan.')]);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Gönderiliyor…'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      complaints.responses.single.completeError(
+        const ApiException(ApiFailure.connection, 'Bağlantı kesildi.'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bağlantı kesildi.'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(reason).controller!.text,
+        '  Yanıltıcı ilan.  ',
+      );
+      await tester.tap(send);
+      await tester.pump();
+      complaints.responses.last.complete();
+      await tester.pumpAndSettle();
+      expect(complaints.requests, hasLength(2));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(open, findsNothing);
+      expect(find.text('Şikâyetiniz incelemeye gönderildi.'), findsWidgets);
+    },
+  );
+
+  testWidgets('İlan sahibi ve yönetici için şikâyet işlemi görünmez', (
+    tester,
+  ) async {
+    final listing = service.items.single;
+    final complaints = _Complaints();
+    await mount(
+      tester,
+      ListingDetailScreen(ilan: listing),
+      complaints: complaints,
+    );
+    expect(
+      find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et'),
+      findsNothing,
+    );
+
+    authService.userId = 'another-admin';
+    authService.role = KullaniciRolu.yonetici;
+    await auth.initialize();
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et'),
+      findsNothing,
+    );
+    expect(complaints.requests, isEmpty);
+  });
 
   Future<void> selectCategory(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
