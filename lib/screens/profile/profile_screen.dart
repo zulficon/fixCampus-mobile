@@ -227,34 +227,38 @@ class ProfileScreen extends StatelessWidget {
 
             // Yönetici Paneli Erişimi (Yalnızca Yönetici Görür)
             if (auth.isAdmin)
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Material(
                   color: const Color(0xFF09090B),
                   borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.shield, color: Colors.white),
-                  title: const Text(
-                    'Yönetici Paneli',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.shield, color: Colors.white),
+                    title: const Text(
+                      'Yönetici Paneli',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
+                    subtitle: const Text(
+                      'Şikâyetler ve kategori denetimleri',
+                      style: TextStyle(color: Color(0xFFA1A1AA), fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      Icons.arrow_forward_ios,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    onTap: () {
+                      Navigator.pushNamed(context, AppRoutes.adminPanel);
+                    },
                   ),
-                  subtitle: const Text(
-                    'Şikâyetler ve kategori denetimleri',
-                    style: TextStyle(color: Color(0xFFA1A1AA), fontSize: 12),
-                  ),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: Colors.white,
-                  ),
-                  onTap: () {
-                    Navigator.pushNamed(context, AppRoutes.adminPanel);
-                  },
                 ),
               ),
 
