@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/api_client.dart';
 import 'core/network/web_api_auth_client.dart';
 import 'services/auth_service.dart';
+import 'services/admin_service.dart';
 import 'services/listing_photos_service.dart';
 import 'services/listings_service.dart';
 import 'package:provider/provider.dart';
@@ -45,6 +46,7 @@ Future<void> main() async {
     FixCampusApp(
       authService: service,
       listingsService: api == null ? null : ApiListingsService(api),
+      adminService: api == null ? null : ApiAdminService(api),
     ),
   );
 }
@@ -56,10 +58,12 @@ class FixCampusApp extends StatelessWidget {
     this.authService,
     this.listingsService,
     this.listingPhotosService,
+    this.adminService,
   });
   final AuthService? authService;
   final ListingsService? listingsService;
   final ListingPhotosService? listingPhotosService;
+  final AdminService? adminService;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +72,7 @@ class FixCampusApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => AuthProvider(service: authService),
         ),
+        Provider<AdminService?>.value(value: adminService),
         ChangeNotifierProxyProvider<AuthProvider, ListingsProvider>(
           create: (_) => ListingsProvider(
             service: listingsService,

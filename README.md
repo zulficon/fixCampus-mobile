@@ -75,6 +75,10 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
   akışından ön seçili ilan verme yönlendirmesi eklendi; fotoğraf değişiminde
   `ListingPhotoCache` geçersizleştirme uyumu sağlandı.
 
+### Yedinci hafta
+
+- **Berna Kalkan:** Yönetim servisi; bekleyen şikâyetleri listeleme, incelemeyi kapatma veya uygunsuz ilanı gizleme, kategori ekleme/düzenleme/silme uçlarını kullanır. İstekler ortak API istemcisinden güncel Bearer belirteciyle gönderilir; yönetim servisi uygulama sağlayıcısına eklenmiştir.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.
