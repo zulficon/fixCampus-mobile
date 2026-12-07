@@ -87,7 +87,7 @@ class ApiAdminService implements AdminService {
       '$_adminPath/sikayetler/${Uri.encodeComponent(id)}',
       data: {'gizle': hideListing},
     ),
-    AdminComplaint.fromJson,
+    (data) => AdminComplaint.fromJson(_object(data)),
     expectedStatus: 200,
   );
 
@@ -97,7 +97,7 @@ class ApiAdminService implements AdminService {
       ApiEndpoints.categories,
       data: {'ad': name.trim(), 'tur': type.apiValue},
     ),
-    Kategori.fromJson,
+    (data) => Kategori.fromJson(_object(data)),
     expectedStatus: 201,
   );
 
@@ -108,7 +108,7 @@ class ApiAdminService implements AdminService {
           '${ApiEndpoints.categories}/${Uri.encodeComponent(id)}',
           data: {'ad': name.trim(), 'tur': type.apiValue},
         ),
-        Kategori.fromJson,
+        (data) => Kategori.fromJson(_object(data)),
         expectedStatus: 200,
       );
 
