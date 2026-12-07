@@ -64,6 +64,10 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 - **Berna Kalkan:** Kayıp ve Buluntu etiketleri ilan kartlarında ve detayda gösterilir. İlan sahibi detaydan “Çözüldü olarak işaretle” işlemini yapabilir. Uygulama, .NET API yanıtıyla ilan detayını ve listeleri günceller.
 
+### Yedinci hafta
+
+- **Berna Kalkan:** Yönetim servisi; bekleyen şikâyetleri listeleme, incelemeyi kapatma veya uygunsuz ilanı gizleme, kategori ekleme/düzenleme/silme uçlarını kullanır. İstekler ortak API istemcisinden güncel Bearer belirteciyle gönderilir; yönetim servisi uygulama sağlayıcısına eklenmiştir.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.
