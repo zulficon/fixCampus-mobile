@@ -221,7 +221,9 @@ void main() {
     expect(validateCategoryName(null), isNotNull);
     expect(validateCategoryName('   '), isNotNull);
     expect(validateCategoryName('A'), contains('en az 2'));
-    expect(validateCategoryName('a' * 61), contains('en fazla 60'));
+    expect(validateCategoryName('a' * 65), isNull);
+    expect(validateCategoryName('a' * 80), isNull);
+    expect(validateCategoryName('a' * 81), contains('en fazla 80'));
     expect(validateCategoryName('  Ders Çalışma  '), isNull);
   });
 

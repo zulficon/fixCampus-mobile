@@ -8,7 +8,7 @@ import '../../services/api_exception.dart';
 import '../../theme/app_theme.dart';
 
 const minCategoryNameLength = 2;
-const maxCategoryNameLength = 60;
+const maxCategoryNameLength = 80;
 
 /// Kategori adının boşluklardan arındırılmış uzunluğunu doğrular.
 String? validateCategoryName(String? value) {

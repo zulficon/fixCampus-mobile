@@ -95,7 +95,7 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 İlanlar ve kategoriler ortak ASP.NET Core Web API üzerinden yüklenir.
 Oluşturma, detay okuma, güncelleme ve silme aynı Supabase verisi üzerinde çalışır.
-Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Öğrenci şikâyet formu kayıt için `POST /api/sikayetler` ucunu bekler. Bildirimler iskelet aşamasındadır.
+Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Öğrenci şikâyet bildirimi (`POST /api/sikayetler`) ve yönetici paneli (şikâyet inceleme, uygunsuz ilanı gizleme, kategori yönetimi) ortak API üzerinden canlı olarak çalışır; yalnızca anlık bildirimler kapsam dışıdır.
 
 ## Çalıştırma
 
