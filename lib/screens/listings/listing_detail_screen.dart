@@ -11,10 +11,12 @@ import '../../security/role_session_policy.dart';
 import '../../security/listing_expiry_policy.dart';
 import '../../widgets/listing_expiry_boundary.dart';
 import '../../services/api_exception.dart';
+import '../../services/complaint_service.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/listing_photo.dart';
 import '../../widgets/status_badge.dart';
+import 'listing_complaint_dialog.dart';
 
 class ListingDetailScreen extends StatefulWidget {
   const ListingDetailScreen({super.key, required this.ilan});
@@ -29,6 +31,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   String? _error;
   bool _loading = true;
   ListingMutation? _pendingManagementAction;
+  String? _complaintSubmittedBy;
 
   @override
   void initState() {
@@ -110,12 +113,19 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   Future<void> _edit() async {
     if (!_checkAccess(ListingMutation.update)) return;
+    final provider = context.read<ListingsProvider>();
+    final session = provider.sessionRevision;
+    final revision = provider.dataRevision;
     final changed = await Navigator.pushNamed(
       context,
       AppRoutes.editListing,
       arguments: _ilan,
     );
-    if (mounted && changed == true) await _load();
+    if (mounted &&
+        session == provider.sessionRevision &&
+        (changed == true || revision != provider.dataRevision)) {
+      await _load();
+    }
   }
 
   Future<void> _setLostFoundStatus() async {
@@ -307,9 +317,26 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     );
   }
 
-  void _skeleton(String action) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('“$action” işlemi yakında kullanıma sunulacaktır.')),
-  );
+  Future<void> _report(Ilan listing, ComplaintService service) async {
+    final auth = context.read<AuthProvider>();
+    final reporterId = auth.currentUser?.id;
+    if (reporterId == null || !canReportListing(auth, listing)) return;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => ListingComplaintDialog(
+        listing: listing,
+        reporterId: reporterId,
+        service: service,
+      ),
+    );
+    if (!mounted || sent != true || auth.currentUser?.id != reporterId) return;
+    setState(() => _complaintSubmittedBy = reporterId);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Şikâyetiniz incelemeye gönderildi.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListingExpiryBoundary(
@@ -320,6 +347,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Widget _buildAt(BuildContext context, DateTime now) {
     final provider = context.watch<ListingsProvider>();
     final auth = context.watch<AuthProvider>();
+    final complaints = context.watch<ComplaintService?>();
     final ilan = _ilan;
     final expired =
         ilan != null && const ListingExpiryPolicy().isExpired(ilan, now);
@@ -643,13 +671,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     const SizedBox(height: 10),
                   ],
 
-                  // Şikayet Butonu
-                  AppButton(
-                    label: 'İlanı Şikâyet Et (İskelet)',
-                    icon: Icons.flag_outlined,
-                    isOutlined: true,
-                    onPressed: () => _skeleton('Şikâyet Et'),
-                  ),
+                  if (complaints != null && canReportListing(auth, ilan))
+                    if (_complaintSubmittedBy == auth.currentUser?.id)
+                      const Text('Şikâyetiniz incelemeye gönderildi.')
+                    else
+                      AppButton(
+                        label: 'İlanı Şikâyet Et',
+                        icon: Icons.flag_outlined,
+                        isOutlined: true,
+                        onPressed: () => _report(ilan, complaints),
+                      ),
                   const SizedBox(height: 24),
                 ],
               ),

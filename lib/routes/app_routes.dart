@@ -41,8 +41,12 @@ class AppRoutes {
         );
 
       case createListing:
+        final initialTur = settings.arguments is IlanTuru
+            ? settings.arguments as IlanTuru
+            : null;
         return MaterialPageRoute(
-          builder: (_) => const AuthGuard(child: CreateListingScreen()),
+          builder: (_) =>
+              AuthGuard(child: CreateListingScreen(initialTur: initialTur)),
         );
 
       case editListing:

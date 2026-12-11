@@ -63,10 +63,23 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 ### Altıncı hafta
 
 - **Berna Kalkan:** Kayıp ve Buluntu etiketleri ilan kartlarında ve detayda gösterilir. İlan sahibi detaydan “Çözüldü olarak işaretle” işlemini yapabilir. Uygulama, .NET API yanıtıyla ilan detayını ve listeleri günceller.
+- **Zülfikar Durak**, Kayıp ve Buluntu ilanlarına galeriden veya kameradan tek
+  fotoğraf seçme, önizleme ve API üzerinden yükleme ekledi. JPG, PNG ve WebP
+  için 5 MiB sınırı uygulanır. Yükleme hata verirse fotoğraf değiştirilip aynı
+  ilana tekrar gönderilebilir. Kayıtlı fotoğraf düzenleme ekranında görülebilir
+  ve kaldırılabilir.
+- **Berke Mahmut Acar:** İlan oluşturma ve düzenleme formuna kayıp-buluntu
+  hızlı etiket seçicisi (`LostFoundTagSelector` — *“Kaybettim”* / *“Buldum”*),
+  düzenleme modunda API ile senkronize *“Aktif”* / *“Çözüldü”* durum seçicisi
+  (`LostFoundStatusSelector`), türe duyarlı başlık/yer ipuçları ve Kayıp-Buluntu
+  akışından ön seçili ilan verme yönlendirmesi eklendi; fotoğraf değişiminde
+  `ListingPhotoCache` geçersizleştirme uyumu sağlandı.
 
 ### Yedinci hafta
 
 - **Berna Kalkan:** Yönetim servisi; bekleyen şikâyetleri listeleme, incelemeyi kapatma veya uygunsuz ilanı gizleme, kategori ekleme/düzenleme/silme uçlarını kullanır. İstekler ortak API istemcisinden güncel Bearer belirteciyle gönderilir; yönetim servisi uygulama sağlayıcısına eklenmiştir.
+- **Zülfikar Durak:** İlan detayına öğrenci şikâyet formu eklendi. Form nedeni doğrular, isteği mevcut oturumla gönderir ve API hatasında yazılan nedeni korur.
+- **Berke Mahmut Acar:** Yönetici Paneli (`AdminPanelScreen`) gerçek `AdminService` ve `ListingsProvider` ile canlı hâle getirildi; *Bekliyor / İncelendi* filtreli şikâyet inceleme kartları (*“İncelemeyi kapat”* ve onaylı *“İlanı gizle”*), tür filtreli kategori ekleme/düzenleme/silme arayüzü (`AdminCategoryDialog`), rol/oturum düşüşünde veri temizliği ve üst çubuktaki `YÖNETİCİ` rozetinden hızlı erişim eklendi.
 
 ## Uygulama ekranları
 
@@ -78,11 +91,11 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 - Dinamik tür, kategori ve tarih/saat seçimli yeni ilan verme formu.
 - İlan düzenleme formu ve yetki denetimi.
 - Profil bilgileri, ad soyad düzenleme, İlanlarım ve çıkış.
-- Yönetici paneli taslağı ve rol kontrollü rota erişimi.
+- Yönetici paneli (şikâyet inceleme, uygunsuz ilanı gizleme, kategori ekleme/düzenleme/silme) ve rol kontrollü rota erişimi.
 
 İlanlar ve kategoriler ortak ASP.NET Core Web API üzerinden yüklenir.
 Oluşturma, detay okuma, güncelleme ve silme aynı Supabase verisi üzerinde çalışır.
-Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Şikâyet ve bildirimler iskelettir.
+Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Öğrenci şikâyet bildirimi (`POST /api/sikayetler`) ve yönetici paneli (şikâyet inceleme, uygunsuz ilanı gizleme, kategori yönetimi) ortak API üzerinden canlı olarak çalışır; yalnızca anlık bildirimler kapsam dışıdır.
 
 ## Çalıştırma
 
@@ -125,6 +138,8 @@ Gerçek iki hesaplı emülatör gösterimi raporun 4. hafta kontrolüdür.
 
 ## Teknik belgeler
 
+- [Yedinci hafta — Berke: Yönetici paneli (şikâyet inceleme ve kategori yönetimi)](docs/hafta-07-yonetici-paneli.md)
+- [Altıncı hafta — Berke: Kayıp-buluntu etiketli ilan formu](docs/hafta-06-ilan-formu.md)
 - [Beşinci hafta — Berke: Buluşma formu ve yer/tarih/saat seçicileri](docs/hafta-05-bulusma-formu.md)
 - [Android canlı test gözlemleri ve geri bildirim düzeltmeleri](docs/hafta-05-android-canli-test.md)
 

@@ -43,13 +43,15 @@ class ListingPhoto extends StatelessWidget {
         ? _apiPath.firstMatch(source.path)?.group(1)
         : null;
     if (photoId != null) {
-      final session = context.select<ListingsProvider?, int?>(
-        (provider) => provider?.sessionRevision,
+      final version = context.select<ListingsProvider?, (int, int)?>(
+        (provider) => provider == null
+            ? null
+            : (provider.sessionRevision, provider.photoRevisionOf(photoId)),
       );
       final provider = context.read<ListingsProvider?>();
       if (provider == null) return const SizedBox.shrink();
       return _frame(
-        key: ValueKey((provider, session, photoId)),
+        key: ValueKey((provider, version, photoId)),
         load: () => provider.getListingPhoto(photoId),
       );
     }

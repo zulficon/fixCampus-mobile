@@ -45,31 +45,45 @@ class _MainShellScreenState extends State<MainShellScreen> {
               ],
               title: Row(
                 children: [
-                  const Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: 'fix'),
-                        TextSpan(
-                          text: 'Campus',
-                          style: TextStyle(color: AppTheme.primary),
-                        ),
-                      ],
+                  const Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'fix'),
+                          TextSpan(
+                            text: 'Campus',
+                            style: TextStyle(color: AppTheme.primary),
+                          ),
+                        ],
+                      ),
+                      style: AppTheme.logo,
+                      overflow: TextOverflow.ellipsis,
+                      semanticsLabel: 'fixCampus',
                     ),
-                    style: AppTheme.logo,
-                    semanticsLabel: 'fixCampus',
                   ),
                   if (auth.isAdmin) ...[
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
+                    Tooltip(
+                      message: 'Yönetici Paneli',
+                      child: Material(
                         color: AppTheme.ink,
                         borderRadius: BorderRadius.circular(4),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: const ValueKey('shell_admin_badge_button'),
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.adminPanel,
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text('YÖNETİCİ', style: AppTheme.adminLabel),
+                          ),
+                        ),
                       ),
-                      child: const Text('YÖNETİCİ', style: AppTheme.adminLabel),
                     ),
                   ],
                 ],
