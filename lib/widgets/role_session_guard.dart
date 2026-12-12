@@ -24,7 +24,7 @@ class RoleSessionGuard extends StatefulWidget {
 
 class _RoleSessionGuardState extends State<RoleSessionGuard>
     with WidgetsBindingObserver {
-  bool _hadVerifiedContent = false;
+  String? _verifiedUserId;
 
   @override
   void initState() {
@@ -59,22 +59,26 @@ class _RoleSessionGuardState extends State<RoleSessionGuard>
       adminOnly: widget.adminOnly,
     );
 
-    final keepContent =
-        access == RoleAccess.allowed ||
-        (access == RoleAccess.checking && _hadVerifiedContent);
+    // Aynı hesabı doğrularken taslağı koru. Başka hesaba taşınmasın.
     if (access != RoleAccess.checking) {
-      _hadVerifiedContent = access == RoleAccess.allowed;
+      _verifiedUserId = access == RoleAccess.allowed
+          ? auth.currentUser?.id
+          : null;
     }
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (keepContent)
+        if (_verifiedUserId != null)
           Offstage(
+            key: ValueKey(_verifiedUserId),
             offstage: access != RoleAccess.allowed,
-            child: TickerMode(
-              enabled: access == RoleAccess.allowed,
-              child: widget.child,
+            child: ExcludeFocus(
+              excluding: access != RoleAccess.allowed,
+              child: TickerMode(
+                enabled: access == RoleAccess.allowed,
+                child: widget.child,
+              ),
             ),
           ),
         if (access != RoleAccess.allowed) _accessView(access, auth),
