@@ -73,6 +73,7 @@ class ApiAdminService implements AdminService {
     () => api.dio.get<Object>(
       '$_adminPath/sikayetler',
       queryParameters: {'durum': durum.apiValue},
+      options: Options(followRedirects: false),
     ),
     (data) => _list(data, AdminComplaint.fromJson),
     expectedStatus: 200,
@@ -86,6 +87,7 @@ class ApiAdminService implements AdminService {
     () => api.dio.put<Object>(
       '$_adminPath/sikayetler/${Uri.encodeComponent(id)}',
       data: {'gizle': hideListing},
+      options: Options(followRedirects: false),
     ),
     (data) => AdminComplaint.fromJson(_object(data)),
     expectedStatus: 200,
@@ -96,6 +98,7 @@ class ApiAdminService implements AdminService {
     () => api.dio.post<Object>(
       ApiEndpoints.categories,
       data: {'ad': name.trim(), 'tur': type.apiValue},
+      options: Options(followRedirects: false),
     ),
     (data) => Kategori.fromJson(_object(data)),
     expectedStatus: 201,
@@ -107,6 +110,7 @@ class ApiAdminService implements AdminService {
         () => api.dio.put<Object>(
           '${ApiEndpoints.categories}/${Uri.encodeComponent(id)}',
           data: {'ad': name.trim(), 'tur': type.apiValue},
+          options: Options(followRedirects: false),
         ),
         (data) => Kategori.fromJson(_object(data)),
         expectedStatus: 200,
@@ -116,6 +120,7 @@ class ApiAdminService implements AdminService {
   Future<void> deleteCategory(String id) => _request<void>(
     () => api.dio.delete<Object>(
       '${ApiEndpoints.categories}/${Uri.encodeComponent(id)}',
+      options: Options(followRedirects: false),
     ),
     (_) {},
     expectedStatus: 204,
@@ -138,6 +143,20 @@ class ApiAdminService implements AdminService {
         'Yönetim servisi beklenmeyen bir yanıt verdi.',
       );
     } on DioException catch (error) {
+      if (error.error is FormatException) {
+        throw const ApiException(
+          ApiFailure.invalidResponse,
+          'Yönetim servisi geçerli JSON yanıtı vermedi.',
+        );
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        throw const ApiException(
+          ApiFailure.timeout,
+          'Yönetim servisi zamanında yanıt vermedi. Tekrar deneyin.',
+        );
+      }
       final status = error.response?.statusCode;
       if (status == null) {
         throw const ApiException(
@@ -147,8 +166,11 @@ class ApiAdminService implements AdminService {
       }
       final payload = error.response?.data;
       final detail = payload is Map ? payload['message'] : null;
+      final validationMessage = _validationMessage(payload);
       final message = switch (status) {
-        400 => detail is String ? detail : 'Gönderilen bilgileri kontrol edin.',
+        400 =>
+          validationMessage ??
+              (detail is String ? detail : 'Gönderilen bilgileri kontrol edin.'),
         401 => 'Oturum geçersiz veya süresi dolmuş. Yeniden giriş yapın.',
         403 => 'Yönetici yetkisi gerekli.',
         404 => 'İstenen kayıt bulunamadı.',
@@ -158,6 +180,21 @@ class ApiAdminService implements AdminService {
       throw ApiException(ApiFailure.http, message, statusCode: status);
     }
   }
+}
+
+String? _validationMessage(Object? payload) {
+  if (payload is! Map || payload['errors'] is! Map) return null;
+  final messages = <String>{};
+  for (final value in (payload['errors'] as Map).values) {
+    if (value is List) {
+      for (final item in value) {
+        if (item is String && item.trim().isNotEmpty) {
+          messages.add(item.trim());
+        }
+      }
+    }
+  }
+  return messages.isEmpty ? null : messages.join('\n');
 }
 
 List<T> _list<T>(Object? data, T Function(Map<String, dynamic>) decode) {
