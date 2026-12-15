@@ -15,6 +15,7 @@ import '../../services/complaint_service.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/listing_photo.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'listing_complaint_dialog.dart';
 
@@ -391,44 +392,49 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         ? kategori.first.ad
         : null;
 
+    final layout = ResponsiveLayout.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('İlan Detayı')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_error!.message, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    if (_error!.statusCode == 401)
-                      TextButton(
-                        onPressed: auth.isLoading ? null : _verifyAndReload,
-                        child: const Text('Oturumu doğrula'),
-                      )
-                    else if (_error!.statusCode == 403 ||
-                        _error!.statusCode == 404)
-                      TextButton(
-                        onPressed: () => Navigator.maybePop(context),
-                        child: const Text('Geri dön'),
-                      )
-                    else
-                      TextButton(
-                        onPressed: _load,
-                        child: const Text('Tekrar dene'),
-                      ),
-                  ],
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!.message, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      if (_error!.statusCode == 401)
+                        TextButton(
+                          onPressed: auth.isLoading ? null : _verifyAndReload,
+                          child: const Text('Oturumu doğrula'),
+                        )
+                      else if (_error!.statusCode == 403 ||
+                          _error!.statusCode == 404)
+                        TextButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          child: const Text('Geri dön'),
+                        )
+                      else
+                        TextButton(
+                          onPressed: _load,
+                          child: const Text('Tekrar dene'),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            )
-          : ilan == null
-          ? const SizedBox.shrink()
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+              )
+            : ilan == null
+            ? const SizedBox.shrink()
+            : SingleChildScrollView(
+                padding: EdgeInsets.all(layout.horizontalPadding),
+                child: ResponsiveContent(
+                  maxWidth: 680,
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Rozetler & Kategori
@@ -484,13 +490,17 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                         color: Color(0xFF94A3B8),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        DateFormat(
-                          'dd.MM.yyyy, HH:mm',
-                        ).format(ilan.olusturulmaTarihi.toLocal()),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
+                      Expanded(
+                        child: Text(
+                          DateFormat(
+                            'dd.MM.yyyy, HH:mm',
+                          ).format(ilan.olusturulmaTarihi.toLocal()),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -499,7 +509,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
                   ListingPhoto(
                     url: ilan.fotografUrl,
-                    height: 240,
+                    height: layout.isShortLandscape ? 180 : 240,
                     fit: BoxFit.contain,
                   ),
 
@@ -620,12 +630,14 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                 color: Color(0xFF0F172A),
                               ),
                               SizedBox(width: 8),
-                              Text(
-                                'İlanınızı Yönetin',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0F172A),
+                              Expanded(
+                                child: Text(
+                                  'İlanınızı Yönetin',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0F172A),
+                                  ),
                                 ),
                               ),
                             ],
@@ -722,7 +734,9 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   const SizedBox(height: 24),
                 ],
               ),
-            ),
+                ),
+              ),
+      ),
     );
   }
 }

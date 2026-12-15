@@ -18,6 +18,7 @@ import '../../widgets/listings_load_status.dart';
 import '../../widgets/lost_found_tag_selector.dart';
 import '../../widgets/meeting_date_time_picker.dart';
 import '../../widgets/meeting_location_picker.dart';
+import '../../widgets/responsive_layout.dart';
 
 /// Mevcut ilan formunun ortak API'ye bağlanan oluşturma/düzenleme akışı.
 class CreateListingScreen extends StatefulWidget {
@@ -414,15 +415,22 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     final savedPhotoUrl = _savedPhotoUrl;
     final showCreateAppBar =
         widget.ilan == null && (ModalRoute.of(context)?.canPop ?? false);
+    final layout = ResponsiveLayout.of(context);
     Scaffold buildForm() => Scaffold(
       appBar: widget.ilan != null
           ? AppBar(title: const Text('İlanı Düzenle'))
           : showCreateAppBar
           ? AppBar(title: const Text('Yeni İlan'))
           : null,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
+      body: SafeArea(
+        top: false,
+        bottom: widget.ilan != null || showCreateAppBar,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.all(layout.horizontalPadding),
+          child: ResponsiveContent(
+            maxWidth: 680,
+            child: Form(
           key: _form,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,6 +492,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
               DropdownButtonFormField<IlanTuru>(
                 key: ValueKey(_tur),
                 initialValue: _tur,
+                isExpanded: true,
                 decoration: InputDecoration(
                   errorText: _fieldErrors['tur'],
                   errorMaxLines: 4,
@@ -778,6 +787,8 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           ),
         ),
       ),
+      ),
+      ),
     );
     return Stack(
       fit: StackFit.expand,
@@ -793,7 +804,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         if (access != RoleAccess.allowed)
           Scaffold(
             appBar: AppBar(title: const Text('İlan İşlemi')),
-            body: Center(child: Text(listingAccessMessage(access))),
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    listingAccessMessage(access),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
           ),
       ],
     );

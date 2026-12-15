@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/api_client.dart';
@@ -101,8 +102,9 @@ class FixCampusApp extends StatelessWidget {
         onGenerateRoute: AppRoutes.onGenerateRoute,
         builder: (context, child) {
           final screenSize = MediaQuery.of(context).size;
-          // Masaüstü ekranında tam boy yayılmak yerine Android telefon görünümünde göster
-          if (screenSize.width > 500) {
+          // Yalnızca Web masaüstü tarayıcılarında telefon önizleme çerçevesi göster;
+          // gerçek Android yatay ekranları ve tabletler tam ekran uyumlu çalışsın.
+          if (kIsWeb && screenSize.width > 540 && screenSize.height > 620) {
             return Scaffold(
               backgroundColor: const Color(0xFF09090B), // Koyu masaüstü zemini
               body: Center(

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../services/admin_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 
 /// Yönetici panelinde tek bir ilan şikâyetini ve inceleme aksiyonlarını gösterir.
@@ -120,41 +121,56 @@ class AdminComplaintCard extends StatelessWidget {
             ),
             const Divider(height: 22, color: AppTheme.line),
             if (isPending) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: ValueKey('admin_close_complaint_${complaint.id}'),
-                      onPressed: isBusy ? null : onDismissComplaint,
-                      style: AppTheme.buttonStyle(
-                        outlined: true,
-                        horizontalPadding: 10,
-                      ),
-                      icon: const Icon(Icons.check_circle_outline, size: 17),
-                      label: const Text(
-                        'İncelemeyi kapat',
-                        overflow: TextOverflow.ellipsis,
-                      ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackActions =
+                      constraints.maxWidth < 310 ||
+                      ResponsiveLayout.of(context).isLargeText;
+                  final closeButton = OutlinedButton.icon(
+                    key: ValueKey('admin_close_complaint_${complaint.id}'),
+                    onPressed: isBusy ? null : onDismissComplaint,
+                    style: AppTheme.buttonStyle(
+                      outlined: true,
+                      horizontalPadding: 10,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      key: ValueKey('admin_hide_listing_${complaint.id}'),
-                      onPressed: isBusy ? null : onHideListing,
-                      style: AppTheme.buttonStyle(
-                        backgroundColor: _danger,
-                        foregroundColor: AppTheme.surface,
-                        horizontalPadding: 10,
-                      ),
-                      icon: const Icon(Icons.visibility_off_outlined, size: 17),
-                      label: const Text(
-                        'İlanı gizle',
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    icon: const Icon(Icons.check_circle_outline, size: 17),
+                    label: const Text(
+                      'İncelemeyi kapat',
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  );
+                  final hideButton = ElevatedButton.icon(
+                    key: ValueKey('admin_hide_listing_${complaint.id}'),
+                    onPressed: isBusy ? null : onHideListing,
+                    style: AppTheme.buttonStyle(
+                      backgroundColor: _danger,
+                      foregroundColor: AppTheme.surface,
+                      horizontalPadding: 10,
+                    ),
+                    icon: const Icon(Icons.visibility_off_outlined, size: 17),
+                    label: const Text(
+                      'İlanı gizle',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                  if (stackActions) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        closeButton,
+                        const SizedBox(height: 8),
+                        hideButton,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: closeButton),
+                      const SizedBox(width: 10),
+                      Expanded(child: hideButton),
+                    ],
+                  );
+                },
               ),
               if (isBusy) ...[
                 const SizedBox(height: 10),

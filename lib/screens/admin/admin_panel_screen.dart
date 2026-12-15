@@ -531,45 +531,55 @@ class _UnauthorizedAdminView extends StatelessWidget {
       appBar: AppBar(
         title: Text(isChecking ? 'Doğrulanıyor' : 'Yetkisiz Erişim'),
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: isChecking
-              ? const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('Oturum ve rol doğrulanıyor.'),
-                  ],
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.gpp_bad_outlined,
-                      size: 64,
-                      color: Color(0xFFDC2626),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Erişim İzniniz Yok',
-                      style: AppTheme.section,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Bu panel yalnızca Yönetici rolündeki hesaplar tarafından görüntülenebilir.',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.body.copyWith(color: AppTheme.muted),
-                    ),
-                    const SizedBox(height: 24),
-                    if (Navigator.canPop(context))
-                      OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Geri Dön'),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: isChecking
+                ? const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text(
+                        'Oturum ve rol doğrulanıyor.',
+                        textAlign: TextAlign.center,
                       ),
-                  ],
-                ),
+                    ],
+                  )
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.gpp_bad_outlined,
+                          size: 56,
+                          color: Color(0xFFDC2626),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Erişim İzniniz Yok',
+                          textAlign: TextAlign.center,
+                          style: AppTheme.section,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Bu panel yalnızca Yönetici rolündeki hesaplar tarafından görüntülenebilir.',
+                          textAlign: TextAlign.center,
+                          style: AppTheme.body.copyWith(color: AppTheme.muted),
+                        ),
+                        const SizedBox(height: 20),
+                        if (Navigator.canPop(context))
+                          OutlinedButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Geri Dön'),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
         ),
       ),
     );

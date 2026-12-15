@@ -16,6 +16,7 @@ import '../../widgets/expiry_aware_listing_results.dart';
 import '../../widgets/listing_expiry_boundary.dart';
 import '../../widgets/listing_search_bar.dart';
 import '../../widgets/pagination_controls.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/server_listing_results.dart';
 import '../listings/listing_search_screen.dart';
 import 'radar_meeting_card.dart';
@@ -186,35 +187,41 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
       ),
       onPageCorrected: (page) => setState(() => _currentPage = page),
       builder: (page, loading, error, refresh) {
+        final layout = ResponsiveLayout.of(context);
+        final horizontalInset = layout.isCompact ? 14.0 : AppTheme.pageInset;
         return Scaffold(
           body: SafeArea(
             bottom: false,
             child: RefreshIndicator(
               onRefresh: refresh,
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppTheme.pageInset,
-                      AppTheme.safeTopGap,
-                      AppTheme.pageInset,
-                      18,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 20,
-                        children: [
-                          _RadarHeader(
-                            isAdmin: auth.isAdmin,
-                            onSelected: _handleMenu,
-                          ),
-                          const Text(
-                            'Bugün kampüste\nkimler buluşuyor?',
-                            style: AppTheme.display,
-                          ),
+              child: ResponsiveContent(
+                maxWidth: 720,
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalInset,
+                        AppTheme.safeTopGap,
+                        horizontalInset,
+                        18,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: layout.isShortLandscape ? 14 : 20,
+                          children: [
+                            _RadarHeader(
+                              isAdmin: auth.isAdmin,
+                              onSelected: _handleMenu,
+                            ),
+                            Text(
+                              'Bugün kampüste\nkimler buluşuyor?',
+                              style: layout.isCompact
+                                  ? AppTheme.display.copyWith(fontSize: 25)
+                                  : AppTheme.display,
+                            ),
                           ListingExpiryBoundary(
                             items: socialMeetings,
                             builder: (context, now) {
@@ -264,10 +271,10 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                       ),
                     ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppTheme.pageInset,
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalInset,
                       12,
-                      AppTheme.pageInset,
+                      horizontalInset,
                       10,
                     ),
                     sliver: SliverToBoxAdapter(
@@ -318,9 +325,7 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                       ),
                     ),
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.pageInset,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
                     sliver: SliverList.separated(
                       itemCount: page.items.length,
                       separatorBuilder: (_, _) =>
@@ -355,9 +360,14 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                       ),
                     ),
                   SliverToBoxAdapter(
-                    child: SizedBox(height: widget.bottomClearance),
+                    child: SizedBox(
+                      height: layout.isShortLandscape
+                          ? 84
+                          : widget.bottomClearance,
+                    ),
                   ),
                 ],
+              ),
               ),
             ),
           ),

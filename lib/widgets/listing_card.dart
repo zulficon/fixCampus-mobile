@@ -110,14 +110,20 @@ class ListingCard extends StatelessWidget {
                       ),
                     ),
                   ] else ...[
-                    Text(
-                      dateFormat.format(ilan.olusturulmaTarihi.toLocal()),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.muted,
+                    Expanded(
+                      child: Text(
+                        dateFormat.format(ilan.olusturulmaTarihi.toLocal()),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.muted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     const Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Detay',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
+import 'responsive_layout.dart';
 
 /// Sosyal buluşma ilanları için ayrı tarih seçici, ayrı saat seçici,
 /// hızlı zaman çipleri ve birleşik buluşma zamanı özeti sunan bileşen.
@@ -201,36 +202,51 @@ class MeetingDateTimePicker extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const ValueKey('meeting_date_button'),
-                  onPressed: enabled ? () => _pickDate(context) : null,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  style: pickerButtonStyle,
-                  label: Text(
-                    dateText,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.bodyStrong.copyWith(fontSize: 13),
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackButtons =
+                  constraints.maxWidth < 260 ||
+                  ResponsiveLayout.of(context).isLargeText;
+              final dateButton = OutlinedButton.icon(
+                key: const ValueKey('meeting_date_button'),
+                onPressed: enabled ? () => _pickDate(context) : null,
+                icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                style: pickerButtonStyle,
+                label: Text(
+                  dateText,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStrong.copyWith(fontSize: 13),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const ValueKey('meeting_time_button'),
-                  onPressed: enabled ? () => _pickTime(context) : null,
-                  icon: const Icon(Icons.access_time_outlined, size: 16),
-                  style: pickerButtonStyle,
-                  label: Text(
-                    timeText,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.bodyStrong.copyWith(fontSize: 13),
-                  ),
+              );
+              final timeButton = OutlinedButton.icon(
+                key: const ValueKey('meeting_time_button'),
+                onPressed: enabled ? () => _pickTime(context) : null,
+                icon: const Icon(Icons.access_time_outlined, size: 16),
+                style: pickerButtonStyle,
+                label: Text(
+                  timeText,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStrong.copyWith(fontSize: 13),
                 ),
-              ),
-            ],
+              );
+              if (stackButtons) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    dateButton,
+                    const SizedBox(height: 8),
+                    timeButton,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: dateButton),
+                  const SizedBox(width: 10),
+                  Expanded(child: timeButton),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 10),
           Wrap(

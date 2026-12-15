@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/responsive_layout.dart';
 
 /// Kayıt Formu (Ad Soyad, E-posta, Parola, Bölüm ve Sınıf Alanları)
 class RegisterScreen extends StatefulWidget {
@@ -93,6 +94,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final layout = ResponsiveLayout.of(context);
+    final horizontalPad = layout.isCompact ? 16.0 : 24.0;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -101,10 +104,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: layout.isShortLandscape ? 14 : 20,
+          ),
+          child: ResponsiveContent(
+            maxWidth: 480,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               const Text(
                 'Yeni Hesap',
                 style: TextStyle(
@@ -265,79 +274,100 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Bölüm ve Sınıf Alanları
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Bölüm',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF27272A),
+              // Bölüm ve Sınıf Alanları (dar ekran veya büyük yazı tipinde alt alta)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final bolumField = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Bölüm',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF27272A),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _bolumController,
+                        keyboardType: TextInputType.text,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          hintText: 'Bölümünüz',
+                          prefixIcon: Icon(
+                            Icons.account_balance_outlined,
+                            size: 18,
+                            color: Color(0xFF71717A),
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: _bolumController,
-                          keyboardType: TextInputType.text,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            hintText: 'Bölümünüz',
-                            prefixIcon: Icon(Icons.account_balance_outlined,
-                                size: 18, color: Color(0xFF71717A)),
+                      ),
+                    ],
+                  );
+                  final sinifField = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Sınıf',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF27272A),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _secilenSinif,
+                        decoration: const InputDecoration(
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 15,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Sınıf',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF27272A),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: _secilenSinif,
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 15),
-                          ),
-                          items: _sinifSecenekleri
-                              .map(
-                                (s) => DropdownMenuItem(
-                                  value: s,
-                                  child: Text(s,
-                                      style: const TextStyle(fontSize: 13)),
+                        items: _sinifSecenekleri
+                            .map(
+                              (s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(
+                                  s,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
                                 ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _secilenSinif = val;
-                              });
-                            }
-                          },
-                        ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              _secilenSinif = val;
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  );
+                  final stacked =
+                      constraints.maxWidth < 340 || layout.isLargeText;
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        bolumField,
+                        const SizedBox(height: 16),
+                        sinifField,
                       ],
-                    ),
-                  ),
-                ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: bolumField),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: sinifField),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 28),
 
@@ -377,6 +407,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

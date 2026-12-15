@@ -12,6 +12,7 @@ import '../../widgets/server_listing_results.dart';
 import '../../widgets/expiry_aware_listing_results.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/pagination_controls.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/role_session_guard.dart';
 
 /// Hafta 4 — Kategori, Metin Arama ve Sayfalama Ekranı (Berke Mahmut Acar)
@@ -131,11 +132,15 @@ class _ListingSearchScreenState extends State<ListingSearchScreen> {
                     ),
                   ],
                 ),
-                body: RefreshIndicator(
-                  onRefresh: () async {
-                    await queryRefresh();
-                  },
-                  child: CustomScrollView(
+                body: SafeArea(
+                  top: false,
+                  child: RefreshIndicator(
+                    onRefresh: () async {
+                      await queryRefresh();
+                    },
+                    child: ResponsiveContent(
+                      maxWidth: 720,
+                      child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
                       SliverToBoxAdapter(
@@ -234,16 +239,15 @@ class _ListingSearchScreenState extends State<ListingSearchScreen> {
                         ),
                       ),
 
-                      // Kategori Filtreleme Çipleri
+                      // Kategori Filtreleme Çipleri (büyük yazı tipinde dikey kırpılma yapmaz)
                       SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 52,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          child: Row(
                             children: [
                               CategoryChip(
                                 label: 'Tümü',
@@ -334,6 +338,8 @@ class _ListingSearchScreenState extends State<ListingSearchScreen> {
                       ],
                     ],
                   ),
+                    ),
+                  ),
                 ),
               );
             },
@@ -360,18 +366,23 @@ class _SearchTypeSegment extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? Colors.black : const Color(0xFF71717A),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? Colors.black : const Color(0xFF71717A),
+              ),
             ),
           ),
         ),

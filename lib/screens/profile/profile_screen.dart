@@ -6,6 +6,7 @@ import '../../providers/listings_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/sticker_slot.dart';
 
@@ -69,13 +70,20 @@ class ProfileScreen extends StatelessWidget {
     final userListings = listingsProvider.getUserListings(user?.id);
     final listingsError = listingsProvider.myListingsError;
     final loadingListings = listingsProvider.isLoadingMyListings;
+    final layout = ResponsiveLayout.of(context);
+    final stickerSize = layout.isCompact ? 62.0 : 80.0;
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: ResponsiveContent(
+            maxWidth: 680,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Profil Kartı
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -145,79 +153,101 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const SizedBox.square(
-                        dimension: 80,
-                        child: FittedBox(
+                      SizedBox.square(
+                        dimension: stickerSize,
+                        child: const FittedBox(
                           child: StickerSlot(sticker: CampusSticker.capybara),
                         ),
                       ),
                     ],
                   ),
 
-                  // Bölüm ve Sınıf Detay Alanı
+                  // Bölüm ve Sınıf Detay Alanı (dar ekran/büyük yazı tipinde alt alta)
                   if (user != null) ...[
                     const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.school_outlined,
-                                  size: 16,
-                                  color: Color(0xFF64748B),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    user.bolum ?? 'Bilgisayar Mühendisliği',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF334155),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked =
+                            constraints.maxWidth < 300 || layout.isLargeText;
+                        final bolumRow = Row(
+                          children: [
+                            const Icon(
+                              Icons.school_outlined,
+                              size: 16,
+                              color: Color(0xFF64748B),
                             ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 16,
-                            color: const Color(0xFFCBD5E1),
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.badge_outlined,
-                                size: 16,
-                                color: Color(0xFF64748B),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                user.bolum ?? 'Bilgisayar Mühendisliği',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF334155),
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
+                            ),
+                          ],
+                        );
+                        final sinifRow = Row(
+                          mainAxisSize:
+                              stacked ? MainAxisSize.max : MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.badge_outlined,
+                              size: 16,
+                              color: Color(0xFF64748B),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
                                 user.sinif ?? '4. Sınıf',
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFF334155),
                                 ),
                               ),
-                            ],
+                            ),
+                          ],
+                        );
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                        ],
-                      ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: stacked
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    bolumRow,
+                                    const SizedBox(height: 6),
+                                    sinifRow,
+                                  ],
+                                )
+                              : Row(
+                                  children: [
+                                    Expanded(child: bolumRow),
+                                    Container(
+                                      width: 1,
+                                      height: 16,
+                                      color: const Color(0xFFCBD5E1),
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    Flexible(child: sinifRow),
+                                  ],
+                                ),
+                        );
+                      },
                     ),
                   ],
                 ],
@@ -322,11 +352,12 @@ class ProfileScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Expanded(
                     child: Text(
                       'İlanlarım',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -336,7 +367,8 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   if (user != null &&
                       (userListings.isNotEmpty ||
-                          (!loadingListings && listingsError == null)))
+                          (!loadingListings && listingsError == null))) ...[
+                    const SizedBox(width: 8),
                     Text(
                       '${userListings.length} İlan',
                       style: const TextStyle(
@@ -344,7 +376,8 @@ class ProfileScreen extends StatelessWidget {
                         color: Color(0xFF71717A),
                       ),
                     ),
-                  const SizedBox(width: 8),
+                  ],
+                  const SizedBox(width: 4),
                   TextButton(
                     onPressed: () =>
                         Navigator.pushNamed(context, AppRoutes.myListings),
@@ -398,6 +431,8 @@ class ProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 24),
           ],
+        ),
+          ),
         ),
       ),
     );
