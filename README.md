@@ -97,47 +97,57 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 Oluşturma, detay okuma, güncelleme ve silme aynı Supabase verisi üzerinde çalışır.
 Katılım ve geri alma ortak API üzerinden çalışır. İlan sahibi katılımcı listesini görebilir. Öğrenci şikâyet bildirimi (`POST /api/sikayetler`) ve yönetici paneli (şikâyet inceleme, uygunsuz ilanı gizleme, kategori yönetimi) ortak API üzerinden canlı olarak çalışır; yalnızca anlık bildirimler kapsam dışıdır.
 
-## Çalıştırma
+## Çalıştırma ve Kurulum (Hafta 8–9)
 
-Gereksinimler: Flutter >= 3.47, Dart >= 3.13, Android SDK ve Android cihaz
-veya emülatör. Doğrulamada Flutter 3.47.8 kullanılır. Profil ve ilan işlemleri için
-ortak ASP.NET Core Web API çalışmalıdır.
+Gereksinimler: **Flutter `>= 3.35.0`** (CI: `3.47.8`), **Dart `>= 3.9.0 < 4.0.0`**, **Java 17**, **Android SDK (`adb`)** ve çalışan ortak **ASP.NET Core Web API** (`http://localhost:5168`).
 
-Uygulama yerel geliştirme için hazır varsayılan ayarlara sahiptir (Chrome web için `http://localhost:5168`, Android emülatör için `http://10.0.2.2:5168`). Çift tıklayarak `run_phone.bat` veya doğrudan `flutter run` ile çalıştırılabilir.
+1. **Bağımlılıkları yükleyin:**
+   ```sh
+   flutter pub get --enforce-lockfile
+   ```
+2. **Ortamınıza göre API adresi (`API_BASE_URL`):**
 
-Özel parametrelerle çalıştırmak için:
+   | Ortam | `API_BASE_URL` | Not |
+   |---|---|---|
+   | Android Emülatör (varsayılan) | `http://10.0.2.2:5168` | Yerel `.NET` API `http://localhost:5168` üzerinde açık olmalıdır |
+   | USB Bağlı Gerçek Android Telefon | `http://127.0.0.1:5168` | Önce `adb reverse tcp:5168 tcp:5168` çalıştırılmalıdır |
+   | Chrome (Flutter Web) | `http://localhost:5168` | `.NET` `LocalFlutterCors` ile doğrudan çalışır |
+
+3. **Çalıştırma komutları** (`SUPABASE_ANON_KEY` yalnızca açık publishable/anon anahtardır; gizli anahtar kullanılmaz):
+   ```sh
+   # Android Emülatör
+   flutter run --dart-define=SUPABASE_URL=https://PROJE.supabase.co --dart-define=SUPABASE_ANON_KEY=PUBLIC_KEY --dart-define=API_BASE_URL=http://10.0.2.2:5168
+
+   # USB Bağlı Gerçek Cihaz
+   adb reverse tcp:5168 tcp:5168
+   flutter run --dart-define=SUPABASE_URL=https://PROJE.supabase.co --dart-define=SUPABASE_ANON_KEY=PUBLIC_KEY --dart-define=API_BASE_URL=http://127.0.0.1:5168
+   ```
+   *(Windows üzerinde hızlı başlatma için `run_android.bat` ve `run_phone.bat` betikleri de mevcuttur.)*
+
+## Test, APK Derleme ve Temiz Cihaz Kurulumu
 
 ```sh
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=https://PROJE.supabase.co --dart-define=SUPABASE_ANON_KEY=PUBLIC_KEY --dart-define=API_BASE_URL=http://10.0.2.2:5168
+flutter analyze --no-pub
+flutter test --no-pub --reporter expanded
+flutter build apk --debug --no-pub
 ```
 
-`SUPABASE_ANON_KEY` için projenin açık publishable/anon anahtarı kullanılır.
-Android emülatöründe bilgisayardaki API adresi `http://10.0.2.2:5168` olur.
-
-USB üzerinden bağlı Android telefonda API bağlantısı:
+USB bağlı gerçek cihaz için test APK’sı üretip temiz kurulum yapmak:
 
 ```sh
 adb reverse tcp:5168 tcp:5168
+flutter build apk --debug --no-pub --dart-define=API_BASE_URL=http://127.0.0.1:5168
+adb uninstall com.fixcampus.fixcampus_mobile
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-Bu bağlantıda uygulama `API_BASE_URL=http://127.0.0.1:5168` ile derlenir.
-
-## Test ve derleme
-
-```sh
-flutter test --reporter expanded
-flutter build apk --debug
-```
-
-3 Kasım 2026 doğrulamasında 106 Flutter testi ve ortak ağ projesinin Auth,
-yetki/OpenAPI ve ilan kontrol projeleri geçti; Android debug APK derlendi. Ayrıntılar
-[GitHub Actions](https://github.com/zulficon/fixCampus-mobile/actions/runs/41627725194)
-ve [hafta 3 doğrulama belgesinde](docs/hafta-03-api-baglantisi.md) bulunur.
-Gerçek iki hesaplı emülatör gösterimi raporun 4. hafta kontrolüdür.
+- **Hafta 8 — API Düzeltme (Berna Kalkan):** `ApiAdminService` üzerinde `400 ValidationProblemDetails` alan hata ayrıştırması, zaman aşımı (`ApiFailure.timeout`) ile bağlantı/bozuk JSON (`ApiFailure.invalidResponse`) ayrımı ve `followRedirects: false` koruması eklendi; `test/admin_service_test.dart` ile kapsandı.
+- **CI Doğrulaması:** GitHub Actions (`mobile-validation.yml`) her `main` push ve PR üzerinde `flutter analyze`, tüm `flutter test` dosyaları, Android debug APK (`fixcampus-debug-apk`) ve ortak `.NET` API sözleşme/yetki kontrollerini otomatik koşturur.
+- Ayrıntılı kurulum, test APK ve final gösterim provası rehberi: [Hafta 8–9 Mobil Kurulum ve Final Testi](docs/hafta-08-09-kurulum-ve-final-testi.md).
 
 ## Teknik belgeler
 
+- [Sekizinci & Dokuzuncu hafta — Berna: Mobil kurulum, API adresi, test APK ve final provası](docs/hafta-08-09-kurulum-ve-final-testi.md)
 - [Yedinci hafta — Berke: Yönetici paneli (şikâyet inceleme ve kategori yönetimi)](docs/hafta-07-yonetici-paneli.md)
 - [Altıncı hafta — Berke: Kayıp-buluntu etiketli ilan formu](docs/hafta-06-ilan-formu.md)
 - [Beşinci hafta — Berke: Buluşma formu ve yer/tarih/saat seçicileri](docs/hafta-05-bulusma-formu.md)
