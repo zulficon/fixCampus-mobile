@@ -25,6 +25,7 @@ import 'package:fixcampus_mobile/widgets/app_button.dart';
 import 'package:fixcampus_mobile/widgets/listing_card.dart';
 import 'package:fixcampus_mobile/widgets/listing_photo.dart';
 import 'package:fixcampus_mobile/widgets/listing_photo_picker.dart';
+import 'package:fixcampus_mobile/widgets/role_session_guard.dart';
 import 'auth_provider_test.dart' show FakeAuthService;
 import 'listings_service_test.dart' show ListingsAdapter;
 import 'support/listings_fakes.dart';
@@ -417,6 +418,218 @@ void main() {
     await publish(tester);
     expect(service.creates, 0);
     expect(find.textContaining('gelecekte bir buluşma zamanı'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Alan hataları ilgili kutuda gösterilir ve ayrı ayrı temizlenir',
+    (tester) async {
+      await mount(tester, const CreateListingScreen());
+      await fillLost(tester);
+      service.error = const ListingApiException(
+        ApiFailure.http,
+        'Geçersiz ilan.',
+        statusCode: 400,
+        fieldErrors: {
+          'request.Baslik': ['Başlığı değiştirin.', 'Başlığı değiştirin.'],
+          'Yer': ['Yeri kontrol edin.'],
+          'aciklama': ['Açıklamayı genişletin.'],
+          'KategoriId': ['Kategori etkin değil.'],
+          '': ['Genel uyarı.'],
+        },
+      );
+      await publish(tester);
+      expect(find.text('Başlığı değiştirin.'), findsOneWidget);
+      expect(find.text('Yeri kontrol edin.'), findsOneWidget);
+      expect(find.text('Açıklamayı genişletin.'), findsOneWidget);
+      expect(find.text('Kategori etkin değil.'), findsOneWidget);
+      expect(find.text('Genel uyarı.'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).first, 'Mavi defter');
+      await tester.pumpAndSettle();
+      expect(find.text('Başlığı değiştirin.'), findsNothing);
+      expect(find.text('Yeri kontrol edin.'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'Merkez kütüphane',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Yeri kontrol edin.'), findsNothing);
+      expect(find.text('Kategori etkin değil.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Buluşma tarihi ve diğer form hataları birlikte görünür', (
+    tester,
+  ) async {
+    await mount(tester, CreateListingScreen(ilan: service.items.single));
+    service.error = const ListingApiException(
+      ApiFailure.http,
+      'Form hatası',
+      statusCode: 400,
+      fieldErrors: {
+        'BulusmaTarihi': ['Buluşma saati uygun değil.'],
+        'Baslik': ['Başlık uygun değil.'],
+      },
+    );
+    await press(tester, find.text('Değişiklikleri Kaydet'));
+    expect(find.text('Buluşma saati uygun değil.'), findsOneWidget);
+    expect(find.text('Başlık uygun değil.'), findsOneWidget);
+  });
+
+  testWidgets('Kategori yoksa formdan yenilenebilir', (tester) async {
+    final lost = service.categories.removeAt(1);
+    await listings.load();
+    await mount(tester, const CreateListingScreen(initialTur: IlanTuru.kayip));
+    expect(find.text('Uygun kategori yok'), findsOneWidget);
+    service.categories.add(lost);
+    await press(tester, find.text('Kategorileri yenile'));
+    expect(find.text('Kategorileri yenile'), findsNothing);
+    expect(find.text('Kategori seçin'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Zaman aşımında taslak kalır ve yeniden yayınlama uyarısı çıkar',
+    (tester) async {
+      await mount(tester, const CreateListingScreen());
+      await fillLost(tester);
+      service.error = const ListingApiException(
+        ApiFailure.timeout,
+        'Zaman aşımı',
+      );
+      await publish(tester);
+      expect(
+        find.textContaining('İlanlarım sayfasını kontrol edin'),
+        findsOneWidget,
+      );
+      expect(find.text('Kayıp defter'), findsOneWidget);
+      service.error = null;
+      await publish(tester);
+      expect(service.creates, 1);
+      expect(find.text('İlan yayınlandı.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('401 sonrası oturum kontrolü ilanı kendiliğinden göndermez', (
+    tester,
+  ) async {
+    await mount(tester, const RoleSessionGuard(child: CreateListingScreen()));
+    await fillLost(tester);
+    service.error = const ListingApiException(
+      ApiFailure.http,
+      'Oturum geçersiz.',
+      statusCode: 401,
+    );
+    await publish(tester);
+    expect(find.text('İlanı Yayınla'), findsNothing);
+    service.error = null;
+    authService.profilePending = Completer<void>();
+    await tester.ensureVisible(find.text('Oturumu doğrula'));
+    await tester.tap(find.text('Oturumu doğrula'));
+    await tester.pump();
+    expect(find.text('Oturum ve rol doğrulanıyor.'), findsOneWidget);
+    expect(find.text('Kayıp defter'), findsNothing);
+    authService.profilePending!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Kayıp defter'), findsOneWidget);
+    expect(service.creates, 0);
+    await publish(tester);
+    expect(service.creates, 1);
+  });
+
+  testWidgets('Doğrulanan hesap değişince önceki ilan taslağı temizlenir', (
+    tester,
+  ) async {
+    await mount(tester, const RoleSessionGuard(child: CreateListingScreen()));
+    await fillLost(tester);
+    authService.userId = 'other-student';
+    await auth.initialize();
+    await tester.pumpAndSettle();
+    expect(find.text('Kayıp defter'), findsNothing);
+    expect(find.text('İlanı Yayınla'), findsOneWidget);
+    expect(service.creates, 0);
+  });
+
+  testWidgets('Detay ekranı bağlantı döndüğünde tekrar yüklenir', (
+    tester,
+  ) async {
+    service.error = const ListingApiException(
+      ApiFailure.connection,
+      'Bağlantı yok.',
+    );
+    await mount(tester, ListingDetailScreen(ilan: service.items.single));
+    expect(find.text('Bağlantı yok.'), findsOneWidget);
+    service.error = null;
+    await press(tester, find.text('Tekrar dene'));
+    expect(find.text('API ilanı'), findsOneWidget);
+    expect(service.detailsRead, 1);
+  });
+
+  testWidgets('Detay 401 sonrası profil doğrulanamazsa içerik açılmaz', (
+    tester,
+  ) async {
+    service.error = const ListingApiException(
+      ApiFailure.http,
+      'Geçersiz oturum.',
+      statusCode: 401,
+    );
+    await mount(
+      tester,
+      RoleSessionGuard(child: ListingDetailScreen(ilan: service.items.single)),
+    );
+    service.error = null;
+    authService.profileFails = true;
+    await press(tester, find.text('Oturumu doğrula'));
+    expect(find.text('Profil doğrulanamadı'), findsOneWidget);
+    expect(service.detailsRead, 0);
+    authService.profileFails = false;
+    await press(tester, find.text('Tekrar dene'));
+    expect(find.text('API ilanı'), findsOneWidget);
+    expect(service.detailsRead, 1);
+  });
+
+  for (final code in [403, 404]) {
+    testWidgets('Detay $code hatasında geri dönülebilir', (tester) async {
+      service.error = ListingApiException(
+        ApiFailure.http,
+        'Erişilemiyor.',
+        statusCode: code,
+      );
+      await mount(tester, ListingDetailScreen(ilan: service.items.single));
+      expect(find.text('Tekrar dene'), findsNothing);
+      await press(tester, find.text('Geri dön'));
+      expect(find.text('Ekranı aç'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Aynı şikâyet için 409 alındığında tekrar gönderim kapanır', (
+    tester,
+  ) async {
+    authService.userId = 'another-student';
+    await auth.initialize();
+    final complaints = _Complaints();
+    await mount(
+      tester,
+      ListingDetailScreen(ilan: service.items.single),
+      complaints: complaints,
+    );
+    await press(
+      tester,
+      find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et'),
+    );
+    await tester.enterText(find.byType(TextFormField), 'Yanıltıcı ilan.');
+    await tester.tap(find.text('Gönder'));
+    await tester.pump();
+    complaints.responses.single.completeError(
+      const ApiException(
+        ApiFailure.http,
+        'Şikâyet zaten var.',
+        statusCode: 409,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Şikâyet zaten var.'), findsOneWidget);
+    expect(find.text('Gönder'), findsNothing);
+    await press(tester, find.text('Kapat'));
+    expect(complaints.requests, hasLength(1));
   });
 
   testWidgets('Sunucu hatası formu ve girilmiş bilgileri korur', (
