@@ -122,7 +122,7 @@ Gereksinimler: **Flutter `>= 3.35.0`** (CI: `3.47.8`), **Dart `>= 3.9.0 < 4.0.0`
    adb reverse tcp:5168 tcp:5168
    flutter run --dart-define=SUPABASE_URL=https://PROJE.supabase.co --dart-define=SUPABASE_ANON_KEY=PUBLIC_KEY --dart-define=API_BASE_URL=http://127.0.0.1:5168
    ```
-   *(Windows üzerinde hızlı başlatma için `run_android.bat` ve `run_phone.bat` betikleri de mevcuttur.)*
+   *(Windows üzerinde hızlı başlatma için Android Emülatör’de `run_android.bat`, Chrome Web geliştirici görünümünde `run_phone.bat` betikleri mevcuttur; USB bağlı gerçek Android cihaz için yukarıdaki `adb reverse` + `API_BASE_URL=http://127.0.0.1:5168` komutu kullanılmalıdır.)*
 
 ## Test, APK Derleme ve Temiz Cihaz Kurulumu
 
