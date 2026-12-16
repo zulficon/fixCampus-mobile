@@ -145,6 +145,12 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 - **CI Doğrulaması:** GitHub Actions (`mobile-validation.yml`) her `main` push ve PR üzerinde `flutter analyze`, tüm `flutter test` dosyaları, Android debug APK (`fixcampus-debug-apk`) ve ortak `.NET` API sözleşme/yetki kontrollerini otomatik koşturur.
 - Ayrıntılı kurulum, test APK ve final gösterim provası rehberi: [Hafta 8–9 Mobil Kurulum ve Final Testi](docs/hafta-08-09-kurulum-ve-final-testi.md).
 
+### Dokuzuncu hafta — API kontrolü
+
+- **Zülfikar Durak** — Mobil API uçları, oturumsuz erişim ve öğrenci ile yönetici yetkileri için kontroller eklendi. Genel akış, sayfalama, tür ve kategori filtreleri, ilan detayı ve İlanlarım verileri karşılaştırılıyor.
+
+`flutter test` örnek verilerle çalışır. Yerel API açıkken `flutter test tool/live_api_test.dart` komutu `http://127.0.0.1:5168` adresindeki geliştirme sunucusunun OpenAPI tanımını ve girişsiz erişimi kontrol eder. Rol testleri sırasıyla `FIXCAMPUS_STUDENT_TOKEN` ve `FIXCAMPUS_ADMIN_TOKEN` ortam değişkenlerinden test hesabının erişim belirtecini okur. Belirteci olmayan rol atlanır. Canlı kontrol kayıtları değiştirmez.
+
 ## Teknik belgeler
 
 - [Sekizinci & Dokuzuncu hafta — Berna: Mobil kurulum, API adresi, test APK ve final provası](docs/hafta-08-09-kurulum-ve-final-testi.md)
