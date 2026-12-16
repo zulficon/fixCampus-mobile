@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'final_api_checks.dart';
 
-// Canlı kontroller yalnızca açıkça çağrıldığında yerel geliştirme API'sine gider.
+// Canlı kontroller yalnızca bu dosya açıkça çalıştırıldığında yapılır.
 ApiClient localClient([String? token]) {
   final client = ApiClient(
-    baseUrl: 'http://127.0.0.1:5168',
+    baseUrl: liveApiBaseUrl(Platform.environment),
     tokenProvider: () => token,
   );
   client.dio.options.followRedirects = false;

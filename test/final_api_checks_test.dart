@@ -60,6 +60,80 @@ ApiClient roleClient(
   return client;
 }
 
+Map<String, Map<String, Map<String, dynamic>>> _paths() => {
+  for (final entry in mobileOperations.entries)
+    entry.key: {for (final method in entry.value) method: <String, dynamic>{}},
+};
+
+ApiClient _anonymousClient(List<String> requests, {String? publicPath}) {
+  final client = ApiClient(baseUrl: 'https://example.invalid');
+  addTearDown(() => client.dio.close(force: true));
+  client.dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (request, handler) {
+        expect(request.method, 'GET');
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        requests.add(request.path);
+        final data = switch (request.path) {
+          '/api/durum' => <String, dynamic>{
+            'application': 'fixCampus',
+            'status': 'ok',
+            'stage': 'test',
+            'checkedAtUtc': '2026-12-16T09:00:00Z',
+          },
+          '/openapi/v1.json' => <String, dynamic>{'paths': _paths()},
+          _ => null,
+        };
+        handler.resolve(
+          Response<Object>(
+            requestOptions: request,
+            data: data,
+            statusCode: data != null || request.path == publicPath ? 200 : 401,
+          ),
+        );
+      },
+    ),
+  );
+  return client;
+}
+
+class _IgnoredFilter extends FakeListingsService {
+  _IgnoredFilter(this.parameter);
+  final String parameter;
+
+  @override
+  Future<ListingPage> searchListings(ListingQuery query) {
+    if (!query.toQueryParameters().containsKey(parameter)) {
+      return super.searchListings(query);
+    }
+    return super.searchListings(
+      ListingQuery(tur: query.tur, page: query.page, pageSize: query.pageSize),
+    );
+  }
+}
+
+List<Ilan> _mixedListings() {
+  final social = Ilan.fromJson(listingJson(title: 'İstanbul koşusu'));
+  return [
+    social,
+    social.copyWith(id: 'closed', baslik: 'Satranç', durum: IlanDurumu.cozuldu),
+    social.copyWith(
+      id: 'lost',
+      baslik: 'Defter',
+      tur: IlanTuru.kayip,
+      kategoriId: 'lost-category',
+      clearBulusmaTarihi: true,
+    ),
+    social.copyWith(
+      id: 'found',
+      baslik: 'Çanta',
+      tur: IlanTuru.buluntu,
+      kategoriId: 'found-category',
+      clearBulusmaTarihi: true,
+    ),
+  ];
+}
+
 class _MismatchedDetails extends FakeListingsService {
   @override
   Future<Ilan> getListing(String id) async =>
@@ -82,13 +156,106 @@ class _RepeatedPage extends FakeListingsService {
 }
 
 void main() {
+  test('Canlı API adresinde uygulamaya özel değişken önceliklidir', () {
+    expect(liveApiBaseUrl({}), 'http://127.0.0.1:5168');
+    expect(
+      liveApiBaseUrl({
+        'API_BASE_URL': ' http://localhost:6050/ ',
+        'FIXCAMPUS_API_URL': ' ',
+      }),
+      'http://localhost:6050',
+    );
+    expect(
+      liveApiBaseUrl({
+        'API_BASE_URL': 'http://localhost:6050',
+        'FIXCAMPUS_API_URL': 'https://example.invalid/api-test/',
+      }),
+      'https://example.invalid/api-test',
+    );
+    expect(
+      () => liveApiBaseUrl({'FIXCAMPUS_API_URL': 'geçersiz'}),
+      throwsArgumentError,
+    );
+  });
+
+  test('Mobil oturum işlemlerinin tamamı OpenAPI içinde POST olmalı', () {
+    for (final action in ['giris', 'kayit', 'yenile', 'cikis']) {
+      final paths = _paths();
+      final path = '/api/auth/$action';
+      paths.remove(path);
+      expect(
+        () => checkOperations({'paths': paths}),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'işlem',
+            contains('POST $path'),
+          ),
+        ),
+      );
+    }
+  });
+
+  test(
+    'Girişsiz kontrol durum ve sözleşmeyi okuyup altı korumalı yolu sınar',
+    () async {
+      final requests = <String>[];
+      await checkAnonymous(_anonymousClient(requests));
+      expect(
+        requests,
+        unorderedEquals([
+          '/api/durum',
+          '/openapi/v1.json',
+          '/api/profil',
+          '/api/kategoriler',
+          '/api/ilanlar',
+          '/api/ilanlar/benim',
+          '/api/ilanlar/sayfali',
+          '/api/yonetim/sikayetler',
+        ]),
+      );
+    },
+  );
+
+  for (final path in ['/api/kategoriler', '/api/ilanlar/sayfali']) {
+    test('Girişsiz $path isteğinin 200 dönmesi hatadır', () async {
+      await expectLater(
+        checkAnonymous(_anonymousClient([], publicPath: path)),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'yanıt',
+            allOf(contains(path), contains('401')),
+          ),
+        ),
+      );
+    });
+  }
+
+  test(
+    'Radar, kayıp-buluntu ve arama sorguları mobil parametreleri kullanır',
+    () async {
+      final service = FakeListingsService()..items = _mixedListings();
+      await checkListings(service, ownerId);
+      final params = service.queries.map((q) => q.toQueryParameters());
+      expect(
+        params.any((p) => p['aktifSosyal'] == true && p['tur'] == 'Sosyal'),
+        isTrue,
+      );
+      expect(params.any((p) => p['kayipBuluntu'] == true), isTrue);
+      expect(params.any((p) => p['q'] == 'İstanbul koşusu'), isTrue);
+    },
+  );
+
+  for (final filter in ['aktifSosyal', 'kayipBuluntu', 'q']) {
+    test('API $filter filtresini yok sayarsa kontrol başarısız olur', () async {
+      final service = _IgnoredFilter(filter)..items = _mixedListings();
+      await expectLater(checkListings(service, ownerId), throwsStateError);
+    });
+  }
+
   test('Eski API sürümünde eksik yöntemleri birlikte bildirir', () {
-    final paths = {
-      for (final entry in mobileOperations.entries)
-        entry.key: {
-          for (final method in entry.value) method: <String, dynamic>{},
-        },
-    };
+    final paths = _paths();
     paths.remove('/api/sikayetler');
     paths['/api/ilanlar/{id}/fotograf']!.remove('delete');
     expect(

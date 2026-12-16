@@ -3,14 +3,31 @@ import 'package:fixcampus_mobile/core/network/api_client.dart';
 import 'package:fixcampus_mobile/models/models.dart';
 import 'package:fixcampus_mobile/security/listing_expiry_policy.dart';
 import 'package:fixcampus_mobile/services/admin_service.dart';
+import 'package:fixcampus_mobile/services/api_config.dart';
 import 'package:fixcampus_mobile/services/api_exception.dart';
 import 'package:fixcampus_mobile/services/api_responses.dart';
 import 'package:fixcampus_mobile/services/listings_service.dart';
+import 'package:fixcampus_mobile/utils/listing_search_filter.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
+
+String liveApiBaseUrl(Map<String, String> environment) {
+  for (final key in ['FIXCAMPUS_API_URL', 'API_BASE_URL']) {
+    final address = environment[key]?.trim();
+    if (address != null && address.isNotEmpty) {
+      return ApiConfig(
+        baseUrl: address,
+      ).baseUri.toString().replaceFirst(RegExp(r'/+$'), '');
+    }
+  }
+  return 'http://127.0.0.1:5168';
+}
 
 /// Yazma uçlarını yalnızca OpenAPI üzerinden denetler.
 const mobileOperations = <String, Set<String>>{
   '/api/auth/giris': {'post'},
+  '/api/auth/kayit': {'post'},
+  '/api/auth/yenile': {'post'},
+  '/api/auth/cikis': {'post'},
   '/api/profil': {'get', 'put'},
   '/api/kategoriler': {'get', 'post'},
   '/api/kategoriler/{id}': {'put', 'delete'},
@@ -56,7 +73,9 @@ Future<void> checkAnonymous(ApiClient client) async {
   checkOperations(spec.data!);
   for (final path in [
     '/api/profil',
+    '/api/kategoriler',
     '/api/ilanlar',
+    '/api/ilanlar/sayfali',
     '/api/ilanlar/benim',
     '/api/yonetim/sikayetler',
   ]) {
@@ -130,47 +149,67 @@ Future<({int listings, int categories, int personal})> checkListings(
     }
   }
 
-  final seen = <String>{};
-  const size = 12;
-  for (var page = 1; page <= (items.length + size - 1) ~/ size; page++) {
-    final result = await service.searchListings(
-      ListingQuery(page: page, pageSize: size),
-    );
-    if (result.page != page ||
-        result.pageSize != size ||
-        result.totalCount != items.length) {
-      throw StateError('Sayfa veya ilan toplamı uyuşmuyor.');
-    }
-    for (final item in result.items) {
-      if (!seen.add(item.id)) throw StateError('Sayfalarda tekrarlanan ilan.');
-      compare(item, 'Sayfalı sonuçlar');
+  Future<void> checkPages(
+    String source,
+    ListingQuery query,
+    Iterable<Ilan> expected,
+  ) async {
+    final remaining = expected.map((item) => item.id).toSet();
+    final count = remaining.length;
+    final size = query.pageSize;
+    // Sonuç yoksa da ilk sayfayı iste. Sunucu filtreyi yok saymış olabilir.
+    final pages = count == 0 ? 1 : (count + size - 1) ~/ size;
+    for (var page = 1; page <= pages; page++) {
+      final result = await service.searchListings(query.copyWith(page: page));
+      if (result.page != page ||
+          result.pageSize != size ||
+          result.totalCount != count ||
+          result.totalPages != pages ||
+          result.items.length != remaining.length.clamp(0, size)) {
+        throw StateError('$source sayfa veya ilan toplamı uyuşmuyor.');
+      }
+      for (final item in result.items) {
+        if (!remaining.remove(item.id)) {
+          throw StateError('$source içinde beklenmeyen veya tekrarlanan ilan.');
+        }
+        compare(item, source);
+      }
     }
   }
-  if (seen.length != items.length) {
-    throw StateError('Sayfalı sonuçlarda eksik ilan.');
-  }
+
+  await checkPages('Genel akış', const ListingQuery(), items);
+  await checkPages(
+    'Radar',
+    const ListingQuery(tur: IlanTuru.sosyal, activeSocialOnly: true),
+    items.where((i) => i.tur == IlanTuru.sosyal && i.durum == IlanDurumu.aktif),
+  );
+  await checkPages(
+    'Kayıp-Buluntu',
+    const ListingQuery(lostFoundOnly: true),
+    items.where((i) => i.tur == IlanTuru.kayip || i.tur == IlanTuru.buluntu),
+  );
+  final search = items.first.baslik
+      .trim()
+      .split(RegExp(r'\s+'))
+      .take(2)
+      .join(' ');
+  if (search.isEmpty) throw StateError('Arama için ilan başlığı gerekli.');
+  await checkPages(
+    'Arama',
+    ListingQuery(text: search),
+    ListingSearchFilter.filter(items, query: search, kategoriler: categories),
+  );
 
   for (final type in items.map((i) => i.tur).toSet()) {
     final sample = items.firstWhere((i) => i.tur == type);
     final detail = await service.getListing(sample.id);
     if (detail.id != sample.id) throw StateError('Yanlış ilan detayı döndü.');
     compare(detail, 'Detay');
-    final filtered = await service.searchListings(
+    await checkPages(
+      'Tür ve kategori',
       ListingQuery(tur: type, kategoriId: sample.kategoriId),
+      items.where((i) => i.tur == type && i.kategoriId == sample.kategoriId),
     );
-    final expected = items.where(
-      (i) => i.tur == type && i.kategoriId == sample.kategoriId,
-    );
-    if (filtered.totalCount != expected.length ||
-        filtered.items.isEmpty ||
-        filtered.items.any(
-          (i) => i.tur != type || i.kategoriId != sample.kategoriId,
-        )) {
-      throw StateError('Tür ve kategori filtresi genel akışla uyuşmuyor.');
-    }
-    for (final item in filtered.items) {
-      compare(item, 'Filtreli sonuçlar');
-    }
   }
 
   final mine = await service.getMyListings();

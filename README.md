@@ -147,9 +147,11 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 
 ### Dokuzuncu hafta — API kontrolü
 
-- **Zülfikar Durak** — Mobil API uçları, oturumsuz erişim ve öğrenci ile yönetici yetkileri için kontroller eklendi. Genel akış, sayfalama, tür ve kategori filtreleri, ilan detayı ve İlanlarım verileri karşılaştırılıyor.
+- **Zülfikar Durak** — Mobil API uçları, oturumsuz erişim ve öğrenci ile yönetici yetkileri için kontroller eklendi. Genel akıştaki ilanlar tüm sayfalarda Radar, Kayıp-Buluntu, metin araması, tür ve kategori filtreleri, ilan detayı ve İlanlarım sonuçlarıyla karşılaştırılıyor.
 
-`flutter test` örnek verilerle çalışır. Yerel API açıkken `flutter test tool/live_api_test.dart` komutu `http://127.0.0.1:5168` adresindeki geliştirme sunucusunun OpenAPI tanımını ve girişsiz erişimi kontrol eder. Rol testleri sırasıyla `FIXCAMPUS_STUDENT_TOKEN` ve `FIXCAMPUS_ADMIN_TOKEN` ortam değişkenlerinden test hesabının erişim belirtecini okur. Belirteci olmayan rol atlanır. Canlı kontrol kayıtları değiştirmez.
+`flutter test` örnek verilerle çalışır. `flutter test tool/live_api_test.dart` geliştirme sunucusunun OpenAPI tanımını ve altı korumalı uçta oturumsuz isteklerin HTTP 401 döndürdüğünü kontrol eder. Kayıt, giriş, oturum yenileme ve çıkış işlemleri için yalnızca OpenAPI tanımı okunur.
+
+Canlı test önce `FIXCAMPUS_API_URL`, ardından `API_BASE_URL` ortam değişkenine bakar. İkisi de boşsa `http://127.0.0.1:5168` kullanılır. Öğrenci ve yönetici kontrolleri sırasıyla `FIXCAMPUS_STUDENT_TOKEN` ve `FIXCAMPUS_ADMIN_TOKEN` varsa çalışır. Belirteçleri yalnızca güvendiğiniz test sunucusuyla kullanın. Canlı kontrol kayıtları değiştirmez.
 
 ## Teknik belgeler
 
