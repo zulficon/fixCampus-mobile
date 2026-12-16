@@ -81,6 +81,10 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 - **Zülfikar Durak:** İlan detayına öğrenci şikâyet formu eklendi. Form nedeni doğrular, isteği mevcut oturumla gönderir ve API hatasında yazılan nedeni korur.
 - **Berke Mahmut Acar:** Yönetici Paneli (`AdminPanelScreen`) gerçek `AdminService` ve `ListingsProvider` ile canlı hâle getirildi; *Bekliyor / İncelendi* filtreli şikâyet inceleme kartları (*“İncelemeyi kapat”* ve onaylı *“İlanı gizle”*), tür filtreli kategori ekleme/düzenleme/silme arayüzü (`AdminCategoryDialog`), rol/oturum düşüşünde veri temizliği ve üst çubuktaki `YÖNETİCİ` rozetinden hızlı erişim eklendi.
 
+### Sekizinci hafta
+
+- **Zülfikar Durak** — İlan formunda doğrulama hataları ilgili alanlarda gösteriliyor. Kategoriler yeniden yüklenebiliyor. İlan detayında bağlantı kesilince tekrar deneme, oturum geçersizse doğrulama seçeneği sunuluyor. Hesap değiştiğinde önceki taslak temizleniyor. Zaten kaydedilmiş şikâyetin aynı formdan tekrar gönderilmesi engelleniyor.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.

@@ -45,7 +45,8 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   String? _kategoriId;
   DateTime? _tarih;
   String? _error;
-  String? _dateError;
+  final _fieldErrors = <String, String>{};
+  bool _needsSessionCheck = false;
   bool _saving = false;
   bool _pickingPhoto = false;
   bool _hadVerifiedAccess = false;
@@ -70,6 +71,13 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     _baslik = TextEditingController(text: ilan?.baslik);
     _aciklama = TextEditingController(text: ilan?.aciklama);
     _yer = TextEditingController(text: ilan?.yer);
+    // Konum seçici de metni doğrudan denetleyiciye yazar.
+    var lastLocation = _yer.text;
+    _yer.addListener(() {
+      if (_yer.text == lastLocation) return;
+      lastLocation = _yer.text;
+      _clearFieldError('yer');
+    });
     _tur = ilan?.tur ?? widget.initialTur ?? IlanTuru.sosyal;
     _durum = ilan?.durum ?? IlanDurumu.aktif;
     _kategoriId = ilan?.kategoriId;
@@ -87,7 +95,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     if (ownerId != _photoOwnerId || session != _photoSession) {
       _photoOwnerId = ownerId;
       _photoSession = session;
-      if (_savedListingId != null) _error = null;
+      _resetFormErrors();
       _photo = null;
       _pickingPhoto = false;
       _savedListingId = null;
@@ -110,6 +118,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   DateTime _now() =>
       widget.nowProvider != null ? widget.nowProvider!() : DateTime.now();
 
+  void _resetFormErrors() {
+    _needsSessionCheck = false;
+    _error = null;
+    _fieldErrors.clear();
+  }
+
   void _selectTur(IlanTuru value) {
     if (_tur == value) return;
     setState(() {
@@ -120,8 +134,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
       _kategoriId = null;
       _tarih = null;
-      _error = null;
-      _dateError = null;
+      _resetFormErrors();
     });
   }
 
@@ -140,14 +153,86 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   void _onMeetingDateChanged(DateTime? date) {
     setState(() {
       _tarih = date;
-      _dateError = date == null
+      final error = date == null
           ? null
           : _validator.meetingDate(_tur, date, now: _now());
+      _fieldErrors.remove('bulusmatarihi');
+      if (error != null) _fieldErrors['bulusmatarihi'] = error;
+    });
+  }
+
+  void _clearFieldError(String field) {
+    if (_fieldErrors.containsKey(field)) {
+      setState(() => _fieldErrors.remove(field));
+    }
+  }
+
+  void _showSaveError(Object error, {String? fallback}) {
+    if (error is ApiException && error.statusCode == 401) {
+      _needsSessionCheck = true;
+      _error = 'Oturum doğrulanamadı. Devam etmek için oturumunuzu doğrulayın.';
+      return;
+    }
+    if (error is ListingApiException && error.fieldErrors.isNotEmpty) {
+      final general = <String>{};
+      for (final entry in error.fieldErrors.entries) {
+        // API hem "Baslik" hem "request.Baslik" biçimini döndürebilir.
+        final key = entry.key.split('.').last.toLowerCase();
+        final messages = entry.value
+            .map((m) => m.trim())
+            .where((m) => m.isNotEmpty)
+            .toSet();
+        if (messages.isEmpty) continue;
+        if (const {
+              'tur',
+              'baslik',
+              'kategoriid',
+              'yer',
+              'aciklama',
+            }.contains(key) ||
+            (key == 'bulusmatarihi' && _tur == IlanTuru.sosyal)) {
+          _fieldErrors[key] = messages.join('\n');
+        } else {
+          general.addAll(messages);
+        }
+      }
+      if (general.isNotEmpty) _error = general.join('\n');
+      if (_fieldErrors.isNotEmpty || general.isNotEmpty) return;
+    }
+    if (error is ApiException) {
+      _error =
+          error.kind == ApiFailure.timeout &&
+              widget.ilan == null &&
+              _savedListingId == null
+          ? 'Yanıt zamanında gelmedi. Tekrar yayınlamadan önce İlanlarım sayfasını kontrol edin.'
+          : error.message;
+    } else {
+      _error =
+          fallback ??
+          (_savedListingId != null
+              ? 'Fotoğraf yüklenemedi. Tekrar deneyin.'
+              : 'İlan kaydedilemedi. Tekrar deneyin.');
+    }
+  }
+
+  Future<void> _checkSession() async {
+    final auth = context.read<AuthProvider>();
+    final owner = auth.currentUser?.id;
+    if (auth.isLoading || !await auth.initialize()) return;
+    if (!mounted ||
+        owner != auth.currentUser?.id ||
+        _access(auth) != RoleAccess.allowed) {
+      return;
+    }
+    // Oturum kontrolü bir yazma isteğini kendiliğinden tekrarlamamalı.
+    setState(() {
+      _needsSessionCheck = false;
+      _error = null;
     });
   }
 
   Future<void> _submit() async {
-    if (_saving || _pickingPhoto) return;
+    if (_saving || _pickingPhoto || _needsSessionCheck) return;
     final access = _access(context.read<AuthProvider>());
     if (access != RoleAccess.allowed) {
       setState(() => _error = listingAccessMessage(access));
@@ -162,7 +247,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       if (!_form.currentState!.validate()) return;
       final dateError = _validator.meetingDate(_tur, _tarih, now: _now());
       if (dateError != null) {
-        setState(() => _dateError = dateError);
+        setState(() => _fieldErrors['bulusmatarihi'] = dateError);
         return;
       }
     } else if (photo == null) {
@@ -170,8 +255,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     }
     setState(() {
       _saving = true;
-      _error = null;
-      _dateError = null;
+      _resetFormErrors();
     });
     final session = provider.sessionRevision;
     final original = widget.ilan;
@@ -194,8 +278,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
       if (original != null && _tur != IlanTuru.sosyal) {
         final currentStatus = _savedStatus ?? original.durum;
-        if (_durum == IlanDurumu.cozuldu &&
-            currentStatus == IlanDurumu.aktif) {
+        if (_durum == IlanDurumu.cozuldu && currentStatus == IlanDurumu.aktif) {
           final resolved = await provider.resolveLostFound(savedId);
           if (!mounted || session != provider.sessionRevision) return;
           _savedStatus = resolved.durum;
@@ -222,21 +305,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
     } catch (e) {
       if (mounted && session == provider.sessionRevision) {
-        setState(() {
-          if (e is ListingApiException &&
-              e.fieldErrors.isNotEmpty &&
-              e.fieldErrors.keys.every(
-                (key) => key.toLowerCase() == 'bulusmatarihi',
-              )) {
-            _dateError = e.message;
-          } else {
-            _error = e is ApiException
-                ? e.message
-                : _savedListingId != null
-                ? 'Fotoğraf yüklenemedi. Tekrar deneyin.'
-                : 'İlan kaydedilemedi. Tekrar deneyin.';
-          }
-        });
+        setState(() => _showSaveError(e));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -263,8 +332,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     setState(() {
       _kategoriId = null;
       _tarih = null;
-      _error = null;
-      _dateError = null;
+      _resetFormErrors();
       _tur = widget.initialTur ?? IlanTuru.sosyal;
       _durum = IlanDurumu.aktif;
       _photo = null;
@@ -278,7 +346,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
 
   Future<void> _removeSavedPhoto() async {
     final listing = widget.ilan;
-    if (listing == null || _saving) return;
+    if (listing == null || _saving || _needsSessionCheck) return;
     final provider = context.read<ListingsProvider>();
     final session = provider.sessionRevision;
     final confirmed = await showDialog<bool>(
@@ -315,11 +383,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
     } catch (error) {
       if (mounted && session == provider.sessionRevision) {
-        setState(() {
-          _error = error is ApiException
-              ? error.message
-              : 'Fotoğraf kaldırılamadı. Tekrar deneyin.';
-        });
+        setState(
+          () => _showSaveError(
+            error,
+            fallback: 'Fotoğraf kaldırılamadı. Tekrar deneyin.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -351,8 +420,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     final savedPhotoUrl = _savedPhotoUrl;
     final showCreateAppBar =
         widget.ilan == null && (ModalRoute.of(context)?.canPop ?? false);
-    final formScaffold = keepForm
-        ? Scaffold(
+    Scaffold buildForm() => Scaffold(
       appBar: widget.ilan != null
           ? AppBar(title: const Text('İlanı Düzenle'))
           : showCreateAppBar
@@ -422,9 +490,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
               DropdownButtonFormField<IlanTuru>(
                 key: ValueKey(_tur),
                 initialValue: _tur,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  errorText: _fieldErrors['tur'],
+                  errorMaxLines: 4,
                   labelText: 'İlan türü',
-                  prefixIcon: Icon(
+                  prefixIcon: const Icon(
                     Icons.campaign_outlined,
                     size: 20,
                     color: AppTheme.muted,
@@ -471,9 +541,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
               // İlan Başlığı (TextFormField 0)
               TextFormField(
                 controller: _baslik,
+                onChanged: (_) => _clearFieldError('baslik'),
                 enabled: !lockFields,
                 maxLength: 150,
                 decoration: InputDecoration(
+                  errorText: _fieldErrors['baslik'],
+                  errorMaxLines: 4,
                   labelText: 'İlan Başlığı',
                   hintText: _titleHint,
                   prefixIcon: const Icon(
@@ -491,9 +564,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 key: ValueKey('${_tur.name}:$selected'),
                 initialValue: selected,
                 isExpanded: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  errorText: _fieldErrors['kategoriid'],
+                  errorMaxLines: 4,
                   labelText: 'Kategori',
-                  prefixIcon: Icon(
+                  prefixIcon: const Icon(
                     Icons.category_outlined,
                     size: 20,
                     color: AppTheme.muted,
@@ -501,7 +576,9 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 ),
                 hint: Text(
                   categories.isEmpty
-                      ? 'Kategori yüklenemedi'
+                      ? provider.isLoading
+                            ? 'Kategoriler yükleniyor…'
+                            : 'Uygun kategori yok'
                       : 'Kategori seçin',
                 ),
                 items: categories
@@ -511,7 +588,10 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                     .toList(),
                 onChanged: lockFields
                     ? null
-                    : (value) => setState(() => _kategoriId = value),
+                    : (value) => setState(() {
+                        _kategoriId = value;
+                        _fieldErrors.remove('kategoriid');
+                      }),
                 validator: (_) => _validator.category(
                   selected,
                   type: _tur,
@@ -520,12 +600,21 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
               ),
               const SizedBox(height: 12),
 
+              if (categories.isEmpty &&
+                  !provider.isLoading &&
+                  provider.error == null)
+                TextButton(
+                  onPressed: lockFields ? null : provider.load,
+                  child: const Text('Kategorileri yenile'),
+                ),
               // Yer (TextFormField 1)
               TextFormField(
                 controller: _yer,
                 enabled: !lockFields,
                 maxLength: 200,
                 decoration: InputDecoration(
+                  errorText: _fieldErrors['yer'],
+                  errorMaxLines: 4,
                   labelText: 'Yer',
                   hintText: _locationHint,
                   prefixIcon: const Icon(
@@ -543,14 +632,17 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
               // Açıklama (TextFormField 2)
               TextFormField(
                 controller: _aciklama,
+                onChanged: (_) => _clearFieldError('aciklama'),
                 enabled: !lockFields,
                 maxLength: 3000,
                 minLines: 3,
                 maxLines: 4,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  errorText: _fieldErrors['aciklama'],
+                  errorMaxLines: 4,
                   labelText: 'Açıklama',
                   hintText: 'Detaylı bilgi, notlar veya koşullar...',
-                  prefixIcon: Icon(
+                  prefixIcon: const Icon(
                     Icons.notes_outlined,
                     size: 20,
                     color: AppTheme.muted,
@@ -585,7 +677,9 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                     fit: BoxFit.contain,
                   ),
                   TextButton.icon(
-                    onPressed: busy ? null : _removeSavedPhoto,
+                    onPressed: busy || _needsSessionCheck
+                        ? null
+                        : _removeSavedPhoto,
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Kayıtlı fotoğrafı kaldır'),
                   ),
@@ -605,7 +699,9 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                       }
                       setState(() {
                         _photo = photo;
-                        if (_savedListingId != null) _error = null;
+                        if (_savedListingId != null && !_needsSessionCheck) {
+                          _error = null;
+                        }
                       });
                     },
                   ),
@@ -614,17 +710,18 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 const SizedBox(height: 16),
                 const Text('İlan kaydedildi. Fotoğrafı değiştirebilirsiniz.'),
               ],
-              if (_dateError != null)
+              if (_fieldErrors['bulusmatarihi'] case final dateError?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
-                    _dateError!,
+                    dateError,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ),
-              if (_error != null) ...[
+              if (_error != null ||
+                  _fieldErrors.keys.any((key) => key != 'bulusmatarihi')) ...[
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -643,7 +740,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _error!,
+                          _error ?? 'İşaretli alanları kontrol edin.',
                           style: const TextStyle(
                             color: Color(0xFFDC2626),
                             fontSize: 13,
@@ -655,25 +752,32 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 ),
               ],
               const SizedBox(height: 24),
-              AppButton(
-                label: waitingForPhoto
-                    ? 'Fotoğrafı tekrar yükle'
-                    : widget.ilan == null
-                    ? 'İlanı Yayınla'
-                    : 'Değişiklikleri Kaydet',
-                icon: widget.ilan == null
-                    ? Icons.check_circle_outline
-                    : Icons.save_outlined,
-                large: true,
-                isLoading: busy,
-                onPressed:
-                    _pickingPhoto ||
-                        (waitingForPhoto
-                            ? _photo == null
-                            : provider.isLoading || categories.isEmpty)
-                    ? null
-                    : _submit,
-              ),
+              if (_needsSessionCheck)
+                AppButton(
+                  label: 'Oturumu doğrula',
+                  icon: Icons.refresh,
+                  onPressed: busy ? null : _checkSession,
+                )
+              else
+                AppButton(
+                  label: waitingForPhoto
+                      ? 'Fotoğrafı tekrar yükle'
+                      : widget.ilan == null
+                      ? 'İlanı Yayınla'
+                      : 'Değişiklikleri Kaydet',
+                  icon: widget.ilan == null
+                      ? Icons.check_circle_outline
+                      : Icons.save_outlined,
+                  large: true,
+                  isLoading: busy,
+                  onPressed:
+                      _pickingPhoto ||
+                          (waitingForPhoto
+                              ? _photo == null
+                              : provider.isLoading || categories.isEmpty)
+                      ? null
+                      : _submit,
+                ),
               if (waitingForPhoto && !busy)
                 TextButton(
                   onPressed: _pickingPhoto ? null : _finishSave,
@@ -684,17 +788,16 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           ),
         ),
       ),
-    )
-        : null;
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (formScaffold != null)
+        if (keepForm)
           Offstage(
             offstage: access != RoleAccess.allowed,
             child: TickerMode(
               enabled: access == RoleAccess.allowed,
-              child: formScaffold,
+              child: buildForm(),
             ),
           ),
         if (access != RoleAccess.allowed)

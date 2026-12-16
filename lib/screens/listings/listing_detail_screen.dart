@@ -28,10 +28,10 @@ class ListingDetailScreen extends StatefulWidget {
 
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Ilan? _ilan;
-  String? _error;
+  ApiException? _error;
   bool _loading = true;
   ListingMutation? _pendingManagementAction;
-  String? _complaintSubmittedBy;
+  ({String reporterId, String message})? _complaint;
 
   @override
   void initState() {
@@ -42,23 +42,49 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   }
 
   Future<void> _load() async {
+    final provider = context.read<ListingsProvider>();
+    final session = provider.sessionRevision;
     setState(() {
       _loading = true;
       _error = null;
+      _ilan = null;
     });
     try {
-      final ilan = await context.read<ListingsProvider>().getListing(
-        widget.ilan.id,
-      );
-      if (mounted) setState(() => _ilan = ilan);
+      final ilan = await provider.getListing(widget.ilan.id);
+      if (mounted && session == provider.sessionRevision) _ilan = ilan;
     } catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = e is ApiException ? e.message : 'İlan yüklenemedi.',
-        );
+      if (mounted && session == provider.sessionRevision) {
+        _error = e is ApiException
+            ? e
+            : const ApiException(
+                ApiFailure.invalidResponse,
+                'İlan yüklenemedi.',
+              );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          if (session != provider.sessionRevision) {
+            _error = const ApiException(
+              ApiFailure.http,
+              'Oturum değişti. İlanı yeniden açın.',
+            );
+          }
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyAndReload() async {
+    final auth = context.read<AuthProvider>();
+    final owner = auth.currentUser?.id;
+    if (auth.isLoading || !await auth.initialize()) return;
+    if (mounted &&
+        auth.isLoggedIn &&
+        owner != null &&
+        owner == auth.currentUser?.id) {
+      await _load();
     }
   }
 
@@ -322,7 +348,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     final reporterId = auth.currentUser?.id;
     if (reporterId == null || !canReportListing(auth, listing)) return;
 
-    final sent = await showDialog<bool>(
+    final result = await showDialog<ComplaintResult>(
       context: context,
       barrierDismissible: false,
       builder: (context) => ListingComplaintDialog(
@@ -331,11 +357,20 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         service: service,
       ),
     );
-    if (!mounted || sent != true || auth.currentUser?.id != reporterId) return;
-    setState(() => _complaintSubmittedBy = reporterId);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Şikâyetiniz incelemeye gönderildi.')),
-    );
+    if (!mounted || result == null || auth.currentUser?.id != reporterId) {
+      return;
+    }
+    final message = switch (result) {
+      ComplaintResult.submitted => 'Şikâyetiniz incelemeye gönderildi.',
+      ComplaintResult.alreadyReported =>
+        'Bu ilan için daha önce bir şikâyet gönderdiniz.',
+    };
+    setState(() => _complaint = (reporterId: reporterId, message: message));
+    if (result == ComplaintResult.submitted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -371,17 +406,29 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
           ? Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_error!, textAlign: TextAlign.center),
+                    Text(_error!.message, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _load,
-                      child: const Text('Tekrar dene'),
-                    ),
+                    if (_error!.statusCode == 401)
+                      TextButton(
+                        onPressed: auth.isLoading ? null : _verifyAndReload,
+                        child: const Text('Oturumu doğrula'),
+                      )
+                    else if (_error!.statusCode == 403 ||
+                        _error!.statusCode == 404)
+                      TextButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        child: const Text('Geri dön'),
+                      )
+                    else
+                      TextButton(
+                        onPressed: _load,
+                        child: const Text('Tekrar dene'),
+                      ),
                   ],
                 ),
               ),
@@ -672,8 +719,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   ],
 
                   if (complaints != null && canReportListing(auth, ilan))
-                    if (_complaintSubmittedBy == auth.currentUser?.id)
-                      const Text('Şikâyetiniz incelemeye gönderildi.')
+                    if (_complaint?.reporterId == auth.currentUser?.id)
+                      Text(_complaint!.message)
                     else
                       AppButton(
                         label: 'İlanı Şikâyet Et',
