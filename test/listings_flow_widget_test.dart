@@ -600,37 +600,133 @@ void main() {
     });
   }
 
-  testWidgets('Aynı şikâyet için 409 alındığında tekrar gönderim kapanır', (
-    tester,
-  ) async {
-    authService.userId = 'another-student';
-    await auth.initialize();
-    final complaints = _Complaints();
-    await mount(
-      tester,
-      ListingDetailScreen(ilan: service.items.single),
-      complaints: complaints,
+  testWidgets(
+    'Fotoğraf 401 sonrası yeni ilana geçiş doğrulama uyarısını temizler',
+    (tester) async {
+      await mount(tester, const CreateListingScreen());
+      await fillLost(tester);
+      await selectPhoto(tester, _testPng);
+      photoApi.status = 401;
+      await publish(tester);
+      expect(find.text('Oturumu doğrula'), findsOneWidget);
+      await selectPhoto(tester, _replacementPng);
+      expect(find.textContaining('Oturum doğrulanamadı.'), findsOneWidget);
+      await press(tester, find.text('Yeni ilana geç'));
+      expect(find.text('Oturumu doğrula'), findsNothing);
+      expect(find.textContaining('Oturum doğrulanamadı.'), findsNothing);
+      expect(find.text('İlanı Yayınla'), findsOneWidget);
+      expect(service.creates, 1);
+      expect(photoApi.requests, hasLength(1));
+    },
+  );
+
+  for (final changeType in [true, false]) {
+    testWidgets(
+      '401 sonrası ${changeType ? 'ilan türü' : 'oturum'} değişince yayınlama geri gelir',
+      (tester) async {
+        await mount(tester, const CreateListingScreen());
+        await fillLost(tester);
+        service.error = const ListingApiException(
+          ApiFailure.http,
+          'Geçersiz oturum.',
+          statusCode: 401,
+        );
+        await publish(tester);
+        expect(find.text('Oturumu doğrula'), findsOneWidget);
+        service.error = null;
+        if (changeType) {
+          await press(tester, find.byType(DropdownButtonFormField<IlanTuru>));
+          await tester.tap(find.text('Buluntu').last);
+        } else {
+          listings.setSession(ownerId);
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Oturumu doğrula'), findsNothing);
+        expect(find.textContaining('Oturum doğrulanamadı.'), findsNothing);
+        expect(find.text('İlanı Yayınla'), findsOneWidget);
+        expect(service.creates, 0);
+      },
     );
-    await press(
-      tester,
-      find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et'),
+  }
+
+  testWidgets(
+    'Fotoğraf silme 401 sonrası doğrulama silmeyi kendiliğinden tekrarlamaz',
+    (tester) async {
+      final ilan = Ilan.fromJson({
+        ...listingJson(),
+        'tur': 'Kayip',
+        'kategoriId': 'lost-category',
+        'bulusmaTarihi': null,
+        'fotografUrl': '/api/ilanlar/$listingId/fotograf',
+      });
+      service.items = [ilan];
+      service.photoBytes = _testPng;
+      await listings.load();
+      await mount(tester, CreateListingScreen(ilan: ilan));
+      final remove = find.text('Kayıtlı fotoğrafı kaldır');
+      photoApi.status = 401;
+      await press(tester, remove);
+      await press(tester, find.text('Kaldır'));
+      expect(find.text('Oturumu doğrula'), findsOneWidget);
+      expect(find.text('Kayıtlı fotoğraf'), findsOneWidget);
+      expect(listings.ilanlar.single.fotografUrl, isNotNull);
+      photoApi.status = 204;
+      await press(tester, find.text('Oturumu doğrula'));
+      expect(photoApi.requests, hasLength(1));
+      expect(find.text('Değişiklikleri Kaydet'), findsOneWidget);
+      await press(tester, remove);
+      await press(tester, find.text('Kaldır'));
+      expect(photoApi.requests.map((r) => r.method), ['DELETE', 'DELETE']);
+      expect(listings.ilanlar.single.fotografUrl, isNull);
+    },
+  );
+
+  for (final back in [false, true]) {
+    testWidgets(
+      'Şikâyet 409 sonrası ${back ? 'geri' : 'kapat'} ile detayda tekrar gönderilemez',
+      (tester) async {
+        authService.userId = 'another-student';
+        await auth.initialize();
+        final complaints = _Complaints();
+        await mount(
+          tester,
+          ListingDetailScreen(ilan: service.items.single),
+          complaints: complaints,
+        );
+        await press(
+          tester,
+          find.widgetWithText(OutlinedButton, 'İlanı Şikâyet Et'),
+        );
+        await tester.enterText(find.byType(TextFormField), 'Yanıltıcı ilan.');
+        await tester.tap(find.text('Gönder'));
+        await tester.pump();
+        complaints.responses.single.completeError(
+          const ApiException(
+            ApiFailure.http,
+            'Şikâyet zaten var.',
+            statusCode: 409,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Şikâyet zaten var.'), findsOneWidget);
+        expect(find.text('Gönder'), findsNothing);
+        if (back) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        } else {
+          await press(tester, find.text('Kapat'));
+        }
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('İlanı Şikâyet Et'), findsNothing);
+        expect(
+          find.text('Bu ilan için daha önce bir şikâyet gönderdiniz.'),
+          findsOneWidget,
+        );
+        expect(find.text('Şikâyetiniz incelemeye gönderildi.'), findsNothing);
+        expect(complaints.requests, hasLength(1));
+      },
     );
-    await tester.enterText(find.byType(TextFormField), 'Yanıltıcı ilan.');
-    await tester.tap(find.text('Gönder'));
-    await tester.pump();
-    complaints.responses.single.completeError(
-      const ApiException(
-        ApiFailure.http,
-        'Şikâyet zaten var.',
-        statusCode: 409,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Şikâyet zaten var.'), findsOneWidget);
-    expect(find.text('Gönder'), findsNothing);
-    await press(tester, find.text('Kapat'));
-    expect(complaints.requests, hasLength(1));
-  });
+  }
 
   testWidgets('Sunucu hatası formu ve girilmiş bilgileri korur', (
     tester,

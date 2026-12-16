@@ -32,7 +32,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   ApiException? _error;
   bool _loading = true;
   ListingMutation? _pendingManagementAction;
-  String? _complaintSubmittedBy;
+  ({String reporterId, String message})? _complaint;
 
   @override
   void initState() {
@@ -349,7 +349,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     final reporterId = auth.currentUser?.id;
     if (reporterId == null || !canReportListing(auth, listing)) return;
 
-    final sent = await showDialog<bool>(
+    final result = await showDialog<ComplaintResult>(
       context: context,
       barrierDismissible: false,
       builder: (context) => ListingComplaintDialog(
@@ -358,11 +358,20 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         service: service,
       ),
     );
-    if (!mounted || sent != true || auth.currentUser?.id != reporterId) return;
-    setState(() => _complaintSubmittedBy = reporterId);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Şikâyetiniz incelemeye gönderildi.')),
-    );
+    if (!mounted || result == null || auth.currentUser?.id != reporterId) {
+      return;
+    }
+    final message = switch (result) {
+      ComplaintResult.submitted => 'Şikâyetiniz incelemeye gönderildi.',
+      ComplaintResult.alreadyReported =>
+        'Bu ilan için daha önce bir şikâyet gönderdiniz.',
+    };
+    setState(() => _complaint = (reporterId: reporterId, message: message));
+    if (result == ComplaintResult.submitted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -722,8 +731,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   ],
 
                   if (complaints != null && canReportListing(auth, ilan))
-                    if (_complaintSubmittedBy == auth.currentUser?.id)
-                      const Text('Şikâyetiniz incelemeye gönderildi.')
+                    if (_complaint?.reporterId == auth.currentUser?.id)
+                      Text(_complaint!.message)
                     else
                       AppButton(
                         label: 'İlanı Şikâyet Et',
