@@ -96,7 +96,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     if (ownerId != _photoOwnerId || session != _photoSession) {
       _photoOwnerId = ownerId;
       _photoSession = session;
-      if (_savedListingId != null) _error = null;
+      _resetFormErrors();
       _photo = null;
       _pickingPhoto = false;
       _savedListingId = null;
@@ -119,6 +119,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   DateTime _now() =>
       widget.nowProvider != null ? widget.nowProvider!() : DateTime.now();
 
+  void _resetFormErrors() {
+    _needsSessionCheck = false;
+    _error = null;
+    _fieldErrors.clear();
+  }
+
   void _selectTur(IlanTuru value) {
     if (_tur == value) return;
     setState(() {
@@ -129,8 +135,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
       _kategoriId = null;
       _tarih = null;
-      _error = null;
-      _fieldErrors.clear();
+      _resetFormErrors();
     });
   }
 
@@ -163,7 +168,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     }
   }
 
-  void _showSaveError(Object error) {
+  void _showSaveError(Object error, {String? fallback}) {
     if (error is ApiException && error.statusCode == 401) {
       _needsSessionCheck = true;
       _error = 'Oturum doğrulanamadı. Devam etmek için oturumunuzu doğrulayın.';
@@ -203,9 +208,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           ? 'Yanıt zamanında gelmedi. Tekrar yayınlamadan önce İlanlarım sayfasını kontrol edin.'
           : error.message;
     } else {
-      _error = _savedListingId != null
-          ? 'Fotoğraf yüklenemedi. Tekrar deneyin.'
-          : 'İlan kaydedilemedi. Tekrar deneyin.';
+      _error =
+          fallback ??
+          (_savedListingId != null
+              ? 'Fotoğraf yüklenemedi. Tekrar deneyin.'
+              : 'İlan kaydedilemedi. Tekrar deneyin.');
     }
   }
 
@@ -249,8 +256,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     }
     setState(() {
       _saving = true;
-      _error = null;
-      _fieldErrors.clear();
+      _resetFormErrors();
     });
     final session = provider.sessionRevision;
     final original = widget.ilan;
@@ -327,8 +333,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     setState(() {
       _kategoriId = null;
       _tarih = null;
-      _error = null;
-      _fieldErrors.clear();
+      _resetFormErrors();
       _tur = widget.initialTur ?? IlanTuru.sosyal;
       _durum = IlanDurumu.aktif;
       _photo = null;
@@ -342,7 +347,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
 
   Future<void> _removeSavedPhoto() async {
     final listing = widget.ilan;
-    if (listing == null || _saving) return;
+    if (listing == null || _saving || _needsSessionCheck) return;
     final provider = context.read<ListingsProvider>();
     final session = provider.sessionRevision;
     final confirmed = await showDialog<bool>(
@@ -379,11 +384,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       }
     } catch (error) {
       if (mounted && session == provider.sessionRevision) {
-        setState(() {
-          _error = error is ApiException
-              ? error.message
-              : 'Fotoğraf kaldırılamadı. Tekrar deneyin.';
-        });
+        setState(
+          () => _showSaveError(
+            error,
+            fallback: 'Fotoğraf kaldırılamadı. Tekrar deneyin.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -689,7 +695,9 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                     fit: BoxFit.contain,
                   ),
                   TextButton.icon(
-                    onPressed: busy ? null : _removeSavedPhoto,
+                    onPressed: busy || _needsSessionCheck
+                        ? null
+                        : _removeSavedPhoto,
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Kayıtlı fotoğrafı kaldır'),
                   ),
@@ -709,7 +717,9 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                       }
                       setState(() {
                         _photo = photo;
-                        if (_savedListingId != null) _error = null;
+                        if (_savedListingId != null && !_needsSessionCheck) {
+                          _error = null;
+                        }
                       });
                     },
                   ),

@@ -18,6 +18,8 @@ bool canReportListing(AuthProvider auth, Ilan listing) {
       listing.durum != IlanDurumu.gizli;
 }
 
+enum ComplaintResult { submitted, alreadyReported }
+
 class ListingComplaintDialog extends StatefulWidget {
   const ListingComplaintDialog({
     super.key,
@@ -38,7 +40,8 @@ class _ListingComplaintDialogState extends State<ListingComplaintDialog> {
   final _form = GlobalKey<FormState>();
   final _reason = TextEditingController();
   bool _sending = false;
-  bool _blocked = false;
+  int? _blockedStatus;
+  bool get _blocked => _blockedStatus != null;
   String? _error;
 
   bool _sameAccount(AuthProvider auth) =>
@@ -64,13 +67,16 @@ class _ListingComplaintDialogState extends State<ListingComplaintDialog> {
         listingId: widget.listing.id,
         reason: _reason.text.trim(),
       );
-      if (mounted && _sameAccount(auth)) Navigator.of(context).pop(true);
+      if (mounted && _sameAccount(auth)) {
+        Navigator.of(context).pop(ComplaintResult.submitted);
+      }
     } catch (error) {
       if (mounted && _sameAccount(auth)) {
         setState(() {
-          _blocked =
-              error is ApiException &&
-              const {401, 403, 404, 409}.contains(error.statusCode);
+          if (error is ApiException &&
+              const {401, 403, 404, 409}.contains(error.statusCode)) {
+            _blockedStatus = error.statusCode;
+          }
           _error = error is ApiException
               ? error.message
               : 'Şikâyet gönderilemedi. Tekrar deneyin.';
@@ -92,8 +98,15 @@ class _ListingComplaintDialogState extends State<ListingComplaintDialog> {
     final auth = context.watch<AuthProvider>();
     final sameAccount = _sameAccount(auth);
     final allowed = sameAccount && canReportListing(auth, widget.listing);
-    return PopScope(
-      canPop: !_sending || !sameAccount,
+    final duplicate = sameAccount && _blockedStatus == 409;
+    void close() => Navigator.of(
+      context,
+    ).pop(duplicate ? ComplaintResult.alreadyReported : null);
+    return PopScope<ComplaintResult>(
+      canPop: !sameAccount || (!_sending && !duplicate),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && duplicate) close();
+      },
       child: AlertDialog(
         title: const Text('İlanı Şikâyet Et'),
         scrollable: true,
@@ -133,9 +146,7 @@ class _ListingComplaintDialogState extends State<ListingComplaintDialog> {
             : const Text('Oturum değişti. İlanı yeniden açın.'),
         actions: [
           TextButton(
-            onPressed: _sending && sameAccount
-                ? null
-                : () => Navigator.of(context).pop(),
+            onPressed: _sending && sameAccount ? null : close,
             child: Text(sameAccount && !_blocked ? 'Vazgeç' : 'Kapat'),
           ),
           if (sameAccount && !_blocked)
