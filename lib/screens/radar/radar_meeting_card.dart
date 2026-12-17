@@ -115,17 +115,19 @@ class RadarMeetingCard extends StatelessWidget {
                         ),
                       ],
                     );
+                    final stackFooter =
+                        constraints.maxWidth < 270 || layout.isLargeText;
                     final actionButton = AppButton(
                       label: listing.katiliyor ? 'Katıldın' : 'Katıl',
                       icon: listing.katiliyor ? Icons.check : null,
                       onPressed: onParticipation,
-                      fullWidth: constraints.maxWidth < 250 && layout.isLargeText,
+                      fullWidth: stackFooter,
                       horizontalPadding: layout.isCompact ? 16 : 22,
                       variant: listing.katiliyor
                           ? AppButtonVariant.joined
                           : AppButtonVariant.primary,
                     );
-                    if (constraints.maxWidth < 250 && layout.isLargeText) {
+                    if (stackFooter) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 10,

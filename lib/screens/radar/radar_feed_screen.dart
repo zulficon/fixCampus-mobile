@@ -22,7 +22,7 @@ import '../listings/listing_search_screen.dart';
 import 'radar_meeting_card.dart';
 import 'radar_summary.dart';
 
-enum _RadarMenu { notifications, search, detailedSearch, myListings }
+enum _RadarMenu { notifications, search, detailedSearch, myListings, adminPanel }
 
 class RadarFeedScreen extends StatefulWidget {
   const RadarFeedScreen({
@@ -79,11 +79,15 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
         );
       case _RadarMenu.myListings:
         Navigator.pushNamed(context, AppRoutes.myListings);
+      case _RadarMenu.adminPanel:
+        Navigator.pushNamed(context, AppRoutes.adminPanel);
     }
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _toggleParticipation(Ilan listing) async {
@@ -361,9 +365,12 @@ class _RadarFeedScreenState extends State<RadarFeedScreen> {
                     ),
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: layout.isShortLandscape
-                          ? 84
-                          : widget.bottomClearance,
+                      key: const ValueKey('radar_bottom_clearance'),
+                      height:
+                          (layout.isShortLandscape
+                              ? 84.0
+                              : widget.bottomClearance) +
+                          MediaQuery.paddingOf(context).bottom,
                     ),
                   ),
                 ],
@@ -427,17 +434,28 @@ class _RadarHeader extends StatelessWidget {
       PopupMenuButton<_RadarMenu>(
         tooltip: 'Bildirimler ve menü',
         onSelected: onSelected,
-        itemBuilder: (context) => const [
-          PopupMenuItem(
+        itemBuilder: (context) => [
+          const PopupMenuItem(
             value: _RadarMenu.notifications,
             child: Text('Bildirimler'),
           ),
-          PopupMenuItem(value: _RadarMenu.search, child: Text('Radar’da ara')),
-          PopupMenuItem(
+          const PopupMenuItem(
+            value: _RadarMenu.search,
+            child: Text('Radar’da ara'),
+          ),
+          const PopupMenuItem(
             value: _RadarMenu.detailedSearch,
             child: Text('Detaylı Arama'),
           ),
-          PopupMenuItem(value: _RadarMenu.myListings, child: Text('İlanlarım')),
+          const PopupMenuItem(
+            value: _RadarMenu.myListings,
+            child: Text('İlanlarım'),
+          ),
+          if (isAdmin)
+            const PopupMenuItem(
+              value: _RadarMenu.adminPanel,
+              child: Text('Yönetici Paneli'),
+            ),
         ],
         child: Container(
           width: AppTheme.tapSize,

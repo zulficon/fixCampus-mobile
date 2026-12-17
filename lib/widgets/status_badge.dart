@@ -101,6 +101,8 @@ class StatusBadge extends StatelessWidget {
         heightFactor: 1,
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AppTheme.label.copyWith(fontSize: 12, color: foreground),
         ),
       ),

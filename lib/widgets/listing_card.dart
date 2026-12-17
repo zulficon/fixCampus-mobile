@@ -101,12 +101,16 @@ class ListingCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '$attendanceCount katılımcı',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.muted,
-                        fontWeight: FontWeight.w500,
+                    Flexible(
+                      child: Text(
+                        '$attendanceCount katılımcı',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ] else ...[

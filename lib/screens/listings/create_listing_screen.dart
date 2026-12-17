@@ -583,10 +583,19 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                             ? 'Kategoriler yükleniyor…'
                             : 'Uygun kategori yok'
                       : 'Kategori seçin',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 items: categories
                     .map(
-                      (k) => DropdownMenuItem(value: k.id, child: Text(k.ad)),
+                      (k) => DropdownMenuItem(
+                        value: k.id,
+                        child: Text(
+                          k.ad,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: lockFields

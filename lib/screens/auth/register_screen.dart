@@ -54,22 +54,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
         passText.length < 8 ||
         nameText.length < 2 ||
         nameText.length > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Geçerli e-posta, ad soyad ve parola girin. Kayıt parolası en az 8 karakter olmalıdır.',
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Geçerli e-posta, ad soyad ve parola girin. Kayıt parolası en az 8 karakter olmalıdır.',
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 
     if (confirmPass.isNotEmpty && confirmPass != passText) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Parolalar birbiriyle eşleşmiyor.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Parolalar birbiriyle eşleşmiyor.'),
+          ),
+        );
       return;
     }
 
@@ -173,6 +177,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _nameController,
                 keyboardType: TextInputType.name,
+                textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
@@ -196,6 +201,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   hintText: 'ornek@ogr.edu.tr',
                   prefixIcon: Icon(Icons.school_outlined,
@@ -217,6 +223,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   hintText: 'En az 8 karakter',
                   prefixIcon: const Icon(Icons.lock_outline,
@@ -252,6 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _confirmPasswordController,
                 obscureText: _obscureConfirmPassword,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   hintText: 'Parolayı tekrar giriniz',
                   prefixIcon: const Icon(Icons.lock_reset_outlined,

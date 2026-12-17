@@ -71,7 +71,13 @@ class ProfileScreen extends StatelessWidget {
     final listingsError = listingsProvider.myListingsError;
     final loadingListings = listingsProvider.isLoadingMyListings;
     final layout = ResponsiveLayout.of(context);
-    final stickerSize = layout.isCompact ? 62.0 : 80.0;
+    final compactLarge = layout.isCompact && layout.isLargeText;
+    final stickerSize = compactLarge
+        ? 48.0
+        : layout.isCompact
+        ? 62.0
+        : 80.0;
+    final avatarRadius = compactLarge ? 21.0 : 26.0;
 
     return Scaffold(
       body: SafeArea(
@@ -106,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
                   Row(
                     children: [
                       CircleAvatar(
-                        radius: 26,
+                        radius: avatarRadius,
                         backgroundColor: auth.isAdmin
                             ? const Color(0xFF18181B)
                             : const Color(0xFFF4F4F5),
@@ -351,39 +357,49 @@ class ProfileScreen extends StatelessWidget {
             // İlanlarım Başlığı
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
                       'İlanlarım',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF18181B),
                       ),
                     ),
-                  ),
-                  if (user != null &&
-                      (userListings.isNotEmpty ||
-                          (!loadingListings && listingsError == null))) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      '${userListings.length} İlan',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF71717A),
-                      ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (user != null &&
+                            (userListings.isNotEmpty ||
+                                (!loadingListings &&
+                                    listingsError == null)))
+                          Text(
+                            '${userListings.length} İlan',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF71717A),
+                            ),
+                          ),
+                        TextButton(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.myListings,
+                          ),
+                          child: const Text('Tümünü gör'),
+                        ),
+                      ],
                     ),
                   ],
-                  const SizedBox(width: 4),
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.pushNamed(context, AppRoutes.myListings),
-                    child: const Text('Tümünü gör'),
-                  ),
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 6),
@@ -530,7 +546,16 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             initialValue: _bolum,
             decoration: const InputDecoration(labelText: 'Bölüm'),
             items: _bolumler
-                .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                .map(
+                  (b) => DropdownMenuItem(
+                    value: b,
+                    child: Text(
+                      b,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
                 .toList(),
             onChanged: (val) {
               if (val != null) setState(() => _bolum = val);
@@ -542,7 +567,16 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             initialValue: _sinif,
             decoration: const InputDecoration(labelText: 'Sınıf'),
             items: _siniflar
-                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                .map(
+                  (s) => DropdownMenuItem(
+                    value: s,
+                    child: Text(
+                      s,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
                 .toList(),
             onChanged: (val) {
               if (val != null) setState(() => _sinif = val);

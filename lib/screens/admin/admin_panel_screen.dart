@@ -442,7 +442,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen>
           ],
         ),
       ),
-      body: TabBarView(
+      body: SafeArea(
+        top: false,
+        child: TabBarView(
         controller: _tabController,
         children: [
           AdminComplaintsTab(
@@ -488,6 +490,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen>
                 unawaited(_confirmAndDeleteCategory(category)),
           ),
         ],
+        ),
       ),
     );
 
@@ -503,14 +506,22 @@ class _AdminPanelScreenState extends State<AdminPanelScreen>
         ),
         if (access == RoleAccess.checking)
           const Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Oturum ve rol doğrulanıyor.'),
-                ],
+            body: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text(
+                        'Oturum ve rol doğrulanıyor.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

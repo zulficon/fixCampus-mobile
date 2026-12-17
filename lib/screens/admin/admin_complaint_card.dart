@@ -84,11 +84,13 @@ class AdminComplaintCard extends StatelessWidget {
                         color: isPending ? _warningFg : AppTheme.muted,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Şikâyet nedeni',
-                        style: AppTheme.label.copyWith(
-                          fontSize: 11.5,
-                          color: isPending ? _warningFg : AppTheme.muted,
+                      Expanded(
+                        child: Text(
+                          'Şikâyet nedeni',
+                          style: AppTheme.label.copyWith(
+                            fontSize: 11.5,
+                            color: isPending ? _warningFg : AppTheme.muted,
+                          ),
                         ),
                       ),
                     ],
@@ -238,18 +240,30 @@ class _MetadataRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: AppTheme.muted),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 15, color: AppTheme.muted),
+        ),
         const SizedBox(width: 6),
-        Text('$label: ', style: AppTheme.meta.copyWith(fontSize: 12.5)),
         Expanded(
-          child: Text(
-            value,
-            style: AppTheme.bodyStrong.copyWith(
-              fontSize: 12.5,
-              color: AppTheme.inkSoft,
-            ),
-            overflow: TextOverflow.ellipsis,
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('$label:', style: AppTheme.meta.copyWith(fontSize: 12.5)),
+              Text(
+                value,
+                style: AppTheme.bodyStrong.copyWith(
+                  fontSize: 12.5,
+                  color: AppTheme.inkSoft,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ),
       ],
