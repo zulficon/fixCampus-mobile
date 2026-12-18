@@ -85,6 +85,8 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 - **Zülfikar Durak** — İlan formunda doğrulama hataları ilgili alanlarda gösteriliyor. Kategoriler yeniden yüklenebiliyor. İlan detayında bağlantı kesilince tekrar deneme, oturum geçersizse doğrulama seçeneği sunuluyor. Hesap değiştiğinde önceki taslak temizleniyor. Zaten kaydedilmiş şikâyetin aynı formdan tekrar gönderilmesi engelleniyor.
 
+- **Zülfikar Durak (9. hafta)** — Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.
@@ -149,9 +151,7 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 - **CI Doğrulaması:** GitHub Actions (`mobile-validation.yml`) her `main` push ve PR üzerinde `flutter analyze`, tüm `flutter test` dosyaları, Android debug APK (`fixcampus-debug-apk`) ve ortak `.NET` API sözleşme/yetki kontrollerini otomatik koşturur.
 - Ayrıntılı kurulum, test APK ve final gösterim provası rehberi: [Hafta 8–9 Mobil Kurulum ve Final Testi](docs/hafta-08-09-kurulum-ve-final-testi.md).
 
-### Dokuzuncu hafta — API kontrolü
-
-- **Zülfikar Durak** — Mobil API uçları, oturumsuz erişim ve öğrenci ile yönetici yetkileri için kontroller eklendi. Genel akıştaki ilanlar tüm sayfalarda Radar, Kayıp-Buluntu, metin araması, tür ve kategori filtreleri, ilan detayı ve İlanlarım sonuçlarıyla karşılaştırılıyor.
+### Canlı API kontrolü
 
 `flutter test` örnek verilerle çalışır. `flutter test tool/live_api_test.dart` geliştirme sunucusunun OpenAPI tanımını ve altı korumalı uçta oturumsuz isteklerin HTTP 401 döndürdüğünü kontrol eder. Kayıt, giriş, oturum yenileme ve çıkış işlemleri için yalnızca OpenAPI tanımı okunur.
 
