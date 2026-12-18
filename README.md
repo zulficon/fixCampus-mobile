@@ -85,6 +85,8 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 - **Zülfikar Durak** — İlan formunda doğrulama hataları ilgili alanlarda gösteriliyor. Kategoriler yeniden yüklenebiliyor. İlan detayında bağlantı kesilince tekrar deneme, oturum geçersizse doğrulama seçeneği sunuluyor. Hesap değiştiğinde önceki taslak temizleniyor. Zaten kaydedilmiş şikâyetin aynı formdan tekrar gönderilmesi engelleniyor.
 
+- **Zülfikar Durak (9. hafta)** — Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
+
 ## Uygulama ekranları
 
 - Açılış ve oturum durumuna göre yönlendirme.
@@ -148,6 +150,12 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 - **Hafta 8 — API Düzeltme (Berna Kalkan):** `ApiAdminService` üzerinde `400 ValidationProblemDetails` alan hata ayrıştırması, zaman aşımı (`ApiFailure.timeout`) ile bağlantı/bozuk JSON (`ApiFailure.invalidResponse`) ayrımı ve `followRedirects: false` koruması eklendi; `test/admin_service_test.dart` ile kapsandı.
 - **CI Doğrulaması:** GitHub Actions (`mobile-validation.yml`) her `main` push ve PR üzerinde `flutter analyze`, tüm `flutter test` dosyaları, Android debug APK (`fixcampus-debug-apk`) ve ortak `.NET` API sözleşme/yetki kontrollerini otomatik koşturur.
 - Ayrıntılı kurulum, test APK ve final gösterim provası rehberi: [Hafta 8–9 Mobil Kurulum ve Final Testi](docs/hafta-08-09-kurulum-ve-final-testi.md).
+
+### Canlı API kontrolü
+
+`flutter test` örnek verilerle çalışır. `flutter test tool/live_api_test.dart` geliştirme sunucusunun OpenAPI tanımını ve altı korumalı uçta oturumsuz isteklerin HTTP 401 döndürdüğünü kontrol eder. Kayıt, giriş, oturum yenileme ve çıkış işlemleri için yalnızca OpenAPI tanımı okunur.
+
+Canlı test önce `FIXCAMPUS_API_URL`, ardından `API_BASE_URL` ortam değişkenine bakar. İkisi de boşsa `http://127.0.0.1:5168` kullanılır. Öğrenci ve yönetici kontrolleri sırasıyla `FIXCAMPUS_STUDENT_TOKEN` ve `FIXCAMPUS_ADMIN_TOKEN` varsa çalışır. Belirteçleri yalnızca güvendiğiniz test sunucusuyla kullanın. Canlı kontrol kayıtları değiştirmez.
 
 ## Teknik belgeler
 
