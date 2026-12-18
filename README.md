@@ -90,9 +90,8 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 ### Dokuzuncu hafta
 
 - **Berna Kalkan:** Temiz cihaz kurulumu, emülatör/gerçek cihaz `API_BASE_URL` rehberi, test APK üretimi ve final gösterimi veri tutarlılığı kontrol listesi (`docs/hafta-08-09-kurulum-ve-final-testi.md`).
+- **Zülfikar Durak:** Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
 - **Berke Mahmut Acar:** Final mobil kontrolü tamamlandı; Android 11+ harita yönlendirmeleri için `AndroidManifest.xml` `<queries>` (`https`/`geo`) tanımları, Radar menüsüne yönetici paneli kısayolu, giriş/kayıt ekranlarında Android klavye akışı (`TextInputAction.next`/`done`) ve 23 Aralık final gösterimi provasını uçtan uca doğrulayan `test/week9_mobile_final_check_test.dart` (6 senaryo + manifest testi) eklendi (`docs/hafta-09-mobil-kontrolu.md`).
-
-- **Zülfikar Durak (9. hafta)** — Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
 
 ## Uygulama ekranları
 
