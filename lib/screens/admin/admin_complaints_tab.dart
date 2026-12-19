@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../services/admin_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/responsive_layout.dart';
 import 'admin_complaint_card.dart';
 
 /// Yönetici paneli Şikâyetler sekmesi (durum filtresi, listeleme ve inceleme akışı).
@@ -46,56 +47,68 @@ class AdminComplaintsTab extends StatelessWidget {
             color: AppTheme.surface,
             border: Border(bottom: BorderSide(color: AppTheme.line)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatusFilterChip(
-                      chipKey: const ValueKey('admin_filter_bekliyor'),
-                      label: 'Bekliyor',
-                      icon: Icons.pending_actions_outlined,
-                      selected: isPendingFilter,
-                      onTap: () => onStatusChanged(SikayetDurumu.bekliyor),
+          child: ResponsiveContent(
+            maxWidth: 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatusFilterChip(
+                        chipKey: const ValueKey('admin_filter_bekliyor'),
+                        label: 'Bekliyor',
+                        icon: Icons.pending_actions_outlined,
+                        selected: isPendingFilter,
+                        onTap: () => onStatusChanged(SikayetDurumu.bekliyor),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _StatusFilterChip(
-                      chipKey: const ValueKey('admin_filter_incelendi'),
-                      label: 'İncelendi',
-                      icon: Icons.task_alt_outlined,
-                      selected: !isPendingFilter,
-                      onTap: () => onStatusChanged(SikayetDurumu.incelendi),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _StatusFilterChip(
+                        chipKey: const ValueKey('admin_filter_incelendi'),
+                        label: 'İncelendi',
+                        icon: Icons.task_alt_outlined,
+                        selected: !isPendingFilter,
+                        onTap: () => onStatusChanged(SikayetDurumu.incelendi),
+                      ),
                     ),
+                  ],
+                ),
+                if (hasService && !isLoading && error == null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    isPendingFilter
+                        ? '${complaints.length} bekleyen şikâyet'
+                        : '${complaints.length} incelenen şikâyet',
+                    style: AppTheme.meta.copyWith(fontSize: 12),
                   ),
                 ],
-              ),
-              if (hasService && !isLoading && error == null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  isPendingFilter
-                      ? '${complaints.length} bekleyen şikâyet'
-                      : '${complaints.length} incelenen şikâyet',
-                  style: AppTheme.meta.copyWith(fontSize: 12),
-                ),
               ],
-            ],
+            ),
           ),
         ),
-        Expanded(child: _buildBody(isPendingFilter)),
+        Expanded(
+          child: ResponsiveContent(
+            maxWidth: 720,
+            child: _buildBody(isPendingFilter),
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildBody(bool isPendingFilter) {
     if (!hasService) {
-      return const EmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: 'Yönetim Servisi Hazır Değil',
-        description:
-            'Şikâyet inceleme işlemleri için ortak Web API bağlantısı gereklidir.',
+      return const Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Yönetim Servisi Hazır Değil',
+            description:
+                'Şikâyet inceleme işlemleri için ortak Web API bağlantısı gereklidir.',
+          ),
+        ),
       );
     }
 
@@ -113,12 +126,16 @@ class AdminComplaintsTab extends StatelessWidget {
     }
 
     if (error != null && complaints.isEmpty) {
-      return EmptyState(
-        icon: Icons.error_outline,
-        title: 'Şikâyetler Yüklenemedi',
-        description: error!,
-        actionLabel: 'Tekrar dene',
-        onAction: onRefresh,
+      return Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.error_outline,
+            title: 'Şikâyetler Yüklenemedi',
+            description: error!,
+            actionLabel: 'Tekrar dene',
+            onAction: onRefresh,
+          ),
+        ),
       );
     }
 

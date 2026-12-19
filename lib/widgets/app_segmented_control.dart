@@ -58,7 +58,15 @@ class AppSegmentedControl extends StatelessWidget {
                       ),
                       textStyle: AppTheme.bodyStrong,
                     ),
-                    child: Text(label, textAlign: TextAlign.center),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
                 ),
               ),

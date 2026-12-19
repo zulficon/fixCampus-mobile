@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../services/admin_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 
 /// Yönetici panelinde tek bir ilan şikâyetini ve inceleme aksiyonlarını gösterir.
@@ -83,11 +84,13 @@ class AdminComplaintCard extends StatelessWidget {
                         color: isPending ? _warningFg : AppTheme.muted,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Şikâyet nedeni',
-                        style: AppTheme.label.copyWith(
-                          fontSize: 11.5,
-                          color: isPending ? _warningFg : AppTheme.muted,
+                      Expanded(
+                        child: Text(
+                          'Şikâyet nedeni',
+                          style: AppTheme.label.copyWith(
+                            fontSize: 11.5,
+                            color: isPending ? _warningFg : AppTheme.muted,
+                          ),
                         ),
                       ),
                     ],
@@ -120,41 +123,56 @@ class AdminComplaintCard extends StatelessWidget {
             ),
             const Divider(height: 22, color: AppTheme.line),
             if (isPending) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: ValueKey('admin_close_complaint_${complaint.id}'),
-                      onPressed: isBusy ? null : onDismissComplaint,
-                      style: AppTheme.buttonStyle(
-                        outlined: true,
-                        horizontalPadding: 10,
-                      ),
-                      icon: const Icon(Icons.check_circle_outline, size: 17),
-                      label: const Text(
-                        'İncelemeyi kapat',
-                        overflow: TextOverflow.ellipsis,
-                      ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackActions =
+                      constraints.maxWidth < 310 ||
+                      ResponsiveLayout.of(context).isLargeText;
+                  final closeButton = OutlinedButton.icon(
+                    key: ValueKey('admin_close_complaint_${complaint.id}'),
+                    onPressed: isBusy ? null : onDismissComplaint,
+                    style: AppTheme.buttonStyle(
+                      outlined: true,
+                      horizontalPadding: 10,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      key: ValueKey('admin_hide_listing_${complaint.id}'),
-                      onPressed: isBusy ? null : onHideListing,
-                      style: AppTheme.buttonStyle(
-                        backgroundColor: _danger,
-                        foregroundColor: AppTheme.surface,
-                        horizontalPadding: 10,
-                      ),
-                      icon: const Icon(Icons.visibility_off_outlined, size: 17),
-                      label: const Text(
-                        'İlanı gizle',
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    icon: const Icon(Icons.check_circle_outline, size: 17),
+                    label: const Text(
+                      'İncelemeyi kapat',
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  );
+                  final hideButton = ElevatedButton.icon(
+                    key: ValueKey('admin_hide_listing_${complaint.id}'),
+                    onPressed: isBusy ? null : onHideListing,
+                    style: AppTheme.buttonStyle(
+                      backgroundColor: _danger,
+                      foregroundColor: AppTheme.surface,
+                      horizontalPadding: 10,
+                    ),
+                    icon: const Icon(Icons.visibility_off_outlined, size: 17),
+                    label: const Text(
+                      'İlanı gizle',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                  if (stackActions) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        closeButton,
+                        const SizedBox(height: 8),
+                        hideButton,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: closeButton),
+                      const SizedBox(width: 10),
+                      Expanded(child: hideButton),
+                    ],
+                  );
+                },
               ),
               if (isBusy) ...[
                 const SizedBox(height: 10),
@@ -222,18 +240,30 @@ class _MetadataRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: AppTheme.muted),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 15, color: AppTheme.muted),
+        ),
         const SizedBox(width: 6),
-        Text('$label: ', style: AppTheme.meta.copyWith(fontSize: 12.5)),
         Expanded(
-          child: Text(
-            value,
-            style: AppTheme.bodyStrong.copyWith(
-              fontSize: 12.5,
-              color: AppTheme.inkSoft,
-            ),
-            overflow: TextOverflow.ellipsis,
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('$label:', style: AppTheme.meta.copyWith(fontSize: 12.5)),
+              Text(
+                value,
+                style: AppTheme.bodyStrong.copyWith(
+                  fontSize: 12.5,
+                  color: AppTheme.inkSoft,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ),
       ],

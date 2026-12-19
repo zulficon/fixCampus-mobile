@@ -14,6 +14,7 @@ import '../../widgets/listing_search_bar.dart';
 import '../../widgets/server_listing_results.dart';
 import '../../services/listings_service.dart';
 import '../../widgets/pagination_controls.dart';
+import '../../widgets/responsive_layout.dart';
 import '../listings/listing_search_screen.dart';
 
 /// Kayıp & Buluntu Akış Ekranı (Tür/Kategori Filtreleme, Metin Arama ve Sayfalama)
@@ -79,12 +80,18 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
         }
       },
       builder: (pagination, queryLoading, queryError, queryRefresh) {
+        final layout = ResponsiveLayout.of(context);
         return Scaffold(
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await queryRefresh();
-            },
-            child: CustomScrollView(
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await queryRefresh();
+              },
+              child: ResponsiveContent(
+                maxWidth: 720,
+                child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(
@@ -192,50 +199,81 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
 
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppTheme.lostTint2,
-                        borderRadius: BorderRadius.circular(AppTheme.bannerRadius),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 18, 0, 18),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Bir şey mi buldun?',
-                                    style: AppTheme.section.copyWith(fontSize: 19),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'İlan ver, sahibine ulaşmasına yardımcı ol.',
-                                    style: AppTheme.body.copyWith(fontSize: 13, color: AppTheme.inkSoft),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  AppButton(
-                                    label: 'İlan ver',
-                                    variant: AppButtonVariant.create,
-                                    fullWidth: false,
-                                    onPressed: () => Navigator.pushNamed(
-                                      context,
-                                      AppRoutes.createListing,
-                                      arguments: _filterTur ?? IlanTuru.buluntu,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compactBanner =
+                            constraints.maxWidth < 330 || layout.isLargeText;
+                        final stickerWidth = compactBanner
+                            ? 84.0
+                            : CampusSticker.raccoon.textClearance;
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.lostTint2,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.bannerRadius,
                             ),
                           ),
-                          SizedBox(
-                            width: CampusSticker.raccoon.textClearance,
-                            child: const StickerSlot(sticker: CampusSticker.raccoon),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    compactBanner ? 14 : 18,
+                                    16,
+                                    6,
+                                    16,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Bir şey mi buldun?',
+                                        style: AppTheme.section.copyWith(
+                                          fontSize: compactBanner ? 17 : 19,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'İlan ver, sahibine ulaşmasına yardımcı ol.',
+                                        style: AppTheme.body.copyWith(
+                                          fontSize: 13,
+                                          color: AppTheme.inkSoft,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      AppButton(
+                                        label: 'İlan ver',
+                                        variant: AppButtonVariant.create,
+                                        fullWidth: false,
+                                        onPressed: () => Navigator.pushNamed(
+                                          context,
+                                          AppRoutes.createListing,
+                                          arguments:
+                                              _filterTur ?? IlanTuru.buluntu,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: stickerWidth,
+                                child: const FittedBox(
+                                  fit: BoxFit.contain,
+                                  child: StickerSlot(
+                                    sticker: CampusSticker.raccoon,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -290,6 +328,8 @@ class _LostFoundFeedScreenState extends State<LostFoundFeedScreen> {
                 ],
               ],
             ),
+            ),
+          ),
           ),
         );
       },

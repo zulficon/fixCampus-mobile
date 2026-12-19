@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/responsive_layout.dart';
 
 /// Giriş Ekranı (Öğrenci / Yönetici Seçimi, Form Validasyonu ve Hata Yönetimi)
 class LoginScreen extends StatefulWidget {
@@ -40,11 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(emailText) ||
         passText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Geçerli bir e-posta adresi ve parola girin.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Geçerli bir e-posta adresi ve parola girin.'),
+          ),
+        );
       return;
     }
 
@@ -65,16 +68,25 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final layout = ResponsiveLayout.of(context);
+    final horizontalPad = layout.isCompact ? 16.0 : 24.0;
+    final verticalPad = layout.isShortLandscape ? 16.0 : 36.0;
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: verticalPad,
+          ),
+          child: ResponsiveContent(
+            maxWidth: 480,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!layout.isShortLandscape) const SizedBox(height: 16),
               const Text(
                 AppConstants.appName,
                 style: TextStyle(
@@ -109,7 +121,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         onTap: () => _onRoleChanged(true),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: _isStudent ? Colors.white : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
@@ -133,17 +148,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? const Color(0xFF18181B)
                                     : const Color(0xFF71717A),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Öğrenci',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: _isStudent
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: _isStudent
-                                      ? const Color(0xFF18181B)
-                                      : const Color(0xFF71717A),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Öğrenci',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: _isStudent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: _isStudent
+                                        ? const Color(0xFF18181B)
+                                        : const Color(0xFF71717A),
+                                  ),
                                 ),
                               ),
                             ],
@@ -156,7 +175,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         onTap: () => _onRoleChanged(false),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: !_isStudent
                                 ? const Color(0xFF18181B)
@@ -182,17 +204,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? Colors.white
                                     : const Color(0xFF71717A),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Yönetici',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: !_isStudent
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: !_isStudent
-                                      ? Colors.white
-                                      : const Color(0xFF71717A),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Yönetici',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: !_isStudent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: !_isStudent
+                                        ? Colors.white
+                                        : const Color(0xFF71717A),
+                                  ),
                                 ),
                               ),
                             ],
@@ -245,6 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   hintText: _isStudent
                       ? 'ornek@ogr.edu.tr'
@@ -271,6 +298,10 @@ class _LoginScreenState extends State<LoginScreen> {
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!auth.isLoading) _handleLogin();
+                },
                 decoration: InputDecoration(
                   hintText: '••••••••',
                   prefixIcon: const Icon(Icons.lock_outline,
@@ -328,7 +359,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

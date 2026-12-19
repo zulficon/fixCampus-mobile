@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'admin_category_dialog.dart';
 
@@ -52,13 +53,17 @@ class AdminCategoriesTab extends StatelessWidget {
             color: AppTheme.surface,
             border: Border(bottom: BorderSide(color: AppTheme.line)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
+          child: ResponsiveContent(
+            maxWidth: 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked =
+                        constraints.maxWidth < 310 ||
+                        ResponsiveLayout.of(context).isLargeText;
+                    final titleColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -73,45 +78,62 @@ class AdminCategoriesTab extends StatelessWidget {
                           style: AppTheme.meta.copyWith(fontSize: 12),
                         ),
                       ],
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    key: const ValueKey('admin_add_category_button'),
-                    onPressed: hasService ? onCreateCategory : null,
-                    style: AppTheme.buttonStyle(
-                      backgroundColor: AppTheme.ink,
-                      foregroundColor: AppTheme.surface,
-                      horizontalPadding: 14,
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Yeni Kategori'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _CategoryFilterChip(
-                      chipKey: const ValueKey('admin_cat_filter_all'),
-                      label: 'Tümü',
-                      selected: selectedType == null,
-                      onTap: () => onTypeChanged(null),
-                    ),
-                    for (final type in IlanTuru.values) ...[
-                      const SizedBox(width: 8),
-                      _CategoryFilterChip(
-                        chipKey: ValueKey('admin_cat_filter_${type.apiValue}'),
-                        label: listingTypeLabel(type),
-                        selected: selectedType == type,
-                        onTap: () => onTypeChanged(type),
+                    );
+                    final addButton = ElevatedButton.icon(
+                      key: const ValueKey('admin_add_category_button'),
+                      onPressed: hasService ? onCreateCategory : null,
+                      style: AppTheme.buttonStyle(
+                        backgroundColor: AppTheme.ink,
+                        foregroundColor: AppTheme.surface,
+                        horizontalPadding: 14,
                       ),
-                    ],
-                  ],
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Yeni Kategori'),
+                    );
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          titleColumn,
+                          const SizedBox(height: 8),
+                          addButton,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: titleColumn),
+                        const SizedBox(width: 8),
+                        addButton,
+                      ],
+                    );
+                  },
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _CategoryFilterChip(
+                        chipKey: const ValueKey('admin_cat_filter_all'),
+                        label: 'Tümü',
+                        selected: selectedType == null,
+                        onTap: () => onTypeChanged(null),
+                      ),
+                      for (final type in IlanTuru.values) ...[
+                        const SizedBox(width: 8),
+                        _CategoryFilterChip(
+                          chipKey: ValueKey('admin_cat_filter_${type.apiValue}'),
+                          label: listingTypeLabel(type),
+                          selected: selectedType == type,
+                          onTap: () => onTypeChanged(type),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (error != null && categories.isNotEmpty)
@@ -140,7 +162,12 @@ class AdminCategoriesTab extends StatelessWidget {
               ),
             ),
           ),
-        Expanded(child: _buildBody(filtered)),
+        Expanded(
+          child: ResponsiveContent(
+            maxWidth: 720,
+            child: _buildBody(filtered),
+          ),
+        ),
       ],
     );
   }
@@ -160,12 +187,16 @@ class AdminCategoriesTab extends StatelessWidget {
     }
 
     if (error != null && categories.isEmpty) {
-      return EmptyState(
-        icon: Icons.error_outline,
-        title: 'Kategoriler Yüklenemedi',
-        description: error!,
-        actionLabel: 'Tekrar dene',
-        onAction: onRefresh,
+      return Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.error_outline,
+            title: 'Kategoriler Yüklenemedi',
+            description: error!,
+            actionLabel: 'Tekrar dene',
+            onAction: onRefresh,
+          ),
+        ),
       );
     }
 

@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'app_button.dart';
+import 'responsive_layout.dart';
 import 'sticker_slot.dart';
 
-/// Boş Veri Durumu Bileşeni
+/// Boş Veri Durumu Bileşeni (kısa yatay ekranlarda ve büyük yazı tipinde taşma yapmaz)
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -25,38 +26,60 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final layout = ResponsiveLayout.of(context);
+    final compactHeight = layout.isShortLandscape;
+    final horizontalPad = layout.isCompact ? 20.0 : 32.0;
+    final verticalPad = compactHeight ? 20.0 : 40.0;
+    final iconPad = compactHeight ? 14.0 : 20.0;
+    final iconSize = compactHeight ? 36.0 : 48.0;
+
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            sticker ??
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.primaryTint,
-                    shape: BoxShape.circle,
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPad,
+          vertical: verticalPad,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              sticker ??
+                  Container(
+                    padding: EdgeInsets.all(iconPad),
+                    decoration: const BoxDecoration(
+                      color: AppTheme.primaryTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: iconSize,
+                      color: AppTheme.primaryDark,
+                    ),
                   ),
-                  child: Icon(icon, size: 48, color: AppTheme.primaryDark),
-                ),
-            const SizedBox(height: 20),
-            Text(title, textAlign: TextAlign.center, style: AppTheme.cardTitle),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: AppTheme.body.copyWith(color: AppTheme.muted),
-            ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              AppButton(
-                onPressed: onAction,
-                label: actionLabel!,
-                fullWidth: false,
+              SizedBox(height: compactHeight ? 12 : 20),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTheme.cardTitle,
               ),
+              const SizedBox(height: 8),
+              Text(
+                description,
+                textAlign: TextAlign.center,
+                style: AppTheme.body.copyWith(color: AppTheme.muted),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                SizedBox(height: compactHeight ? 14 : 20),
+                AppButton(
+                  onPressed: onAction,
+                  label: actionLabel!,
+                  fullWidth: false,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

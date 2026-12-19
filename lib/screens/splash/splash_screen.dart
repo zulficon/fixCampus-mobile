@@ -35,38 +35,48 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       backgroundColor: Colors.white,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              AppConstants.appName,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF18181B),
-                letterSpacing: -0.8,
-              ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  AppConstants.appName,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF18181B),
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Kampüs Sosyal Buluşma ve Yardımlaşma',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF71717A),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SizedBox(height: 36),
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(0xFF18181B),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: 6),
-            Text(
-              'Kampüs Sosyal Buluşma ve Yardımlaşma',
-              style: TextStyle(
-                fontSize: 13,
-                color: Color(0xFF71717A),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            SizedBox(height: 36),
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF18181B)),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -110,6 +110,7 @@ class _ListingPhotoPickerState extends State<ListingPhotoPicker> {
           ),
         Wrap(
           spacing: 8,
+          runSpacing: 8,
           children: [
             OutlinedButton.icon(
               onPressed: enabled ? () => _pick(ImageSource.gallery) : null,

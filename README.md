@@ -83,9 +83,15 @@ mobil uygulaması. BLM4587 iOS ile Mobil Uygulama Geliştirme I dönem projesidi
 
 ### Sekizinci hafta
 
-- **Zülfikar Durak** — İlan formunda doğrulama hataları ilgili alanlarda gösteriliyor. Kategoriler yeniden yüklenebiliyor. İlan detayında bağlantı kesilince tekrar deneme, oturum geçersizse doğrulama seçeneği sunuluyor. Hesap değiştiğinde önceki taslak temizleniyor. Zaten kaydedilmiş şikâyetin aynı formdan tekrar gönderilmesi engelleniyor.
+- **Berna Kalkan:** `ApiAdminService` üzerinde `400 ValidationProblemDetails` alan hata ayrıştırması, zaman aşımı/bağlantı/JSON hata ayrımı ve `followRedirects: false` koruması (`test/admin_service_test.dart`); README kurulum, emülatör/gerçek cihaz `API_BASE_URL` ayarları ve test APK rehberi (`docs/hafta-08-09-kurulum-ve-final-testi.md`).
+- **Zülfikar Durak:** İlan formunda doğrulama hataları ilgili alanlarda gösteriliyor. Kategoriler yeniden yüklenebiliyor. İlan detayında bağlantı kesilince tekrar deneme, oturum geçersizse doğrulama seçeneği sunuluyor. Hesap değiştiğinde önceki taslak temizleniyor. Zaten kaydedilmiş şikâyetin aynı formdan tekrar gönderilmesi engelleniyor.
+- **Berke Mahmut Acar:** Farklı Android ekran boyutları (`320×568` küçük telefon, `360×640` standart, `640×360`/`844×390` yatay, `768×1024` tablet) ve büyük erişilebilirlik yazı tipi ölçekleri (`1.35×`, `320×568 @ 1.35×` dâhil) için ortak `ResponsiveLayout` / `ResponsiveContent` altyapısı eklendi; `main.dart` telefon çerçevesi gerçek Android yatay/tablet ekranlarını sıkıştırmayacak şekilde `kIsWeb` ile sınırlandırılıp iç `MediaQuery.size` 396 dp olarak güncellendi; `AdminPanelScreen` `SafeArea`, `RadarFeedScreen` `padding.bottom`, `RadarMeetingCard` dar/büyük yazı dizilimi ve uzun dropdown taşma korumaları dahil tüm ekran/bileşen düzenlemeleri `test/week8_screen_adaptability_test.dart` (26 çoklu ekran testi) ile doğrulandı.
 
-- **Zülfikar Durak (9. hafta)** — Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
+### Dokuzuncu hafta
+
+- **Berna Kalkan:** Temiz cihaz kurulumu, emülatör/gerçek cihaz `API_BASE_URL` rehberi, test APK üretimi ve final gösterimi veri tutarlılığı kontrol listesi (`docs/hafta-08-09-kurulum-ve-final-testi.md`).
+- **Zülfikar Durak:** Mobil API sözleşmesi, oturumsuz erişim ve rol kontrolleri eklendi. Radar, Kayıp-Buluntu, arama, filtreler, sayfalama, ilan detayı ve İlanlarım verileri genel akışla karşılaştırılıyor.
+- **Berke Mahmut Acar:** Final mobil kontrolü tamamlandı; Android 11+ harita yönlendirmeleri için `AndroidManifest.xml` `<queries>` (`https`/`geo`) tanımları, Radar menüsüne yönetici paneli kısayolu, giriş/kayıt ekranlarında Android klavye akışı (`TextInputAction.next`/`done`) ve 23 Aralık final gösterimi provasını uçtan uca doğrulayan `test/week9_mobile_final_check_test.dart` (6 senaryo + manifest testi) eklendi (`docs/hafta-09-mobil-kontrolu.md`).
 
 ## Uygulama ekranları
 
@@ -159,6 +165,8 @@ Canlı test önce `FIXCAMPUS_API_URL`, ardından `API_BASE_URL` ortam değişken
 
 ## Teknik belgeler
 
+- [Dokuzuncu hafta — Berke: Final mobil kontrolü ve gösterim provası](docs/hafta-09-mobil-kontrolu.md)
+- [Sekizinci hafta — Berke: Android ekran uyumu, yatay yönelim ve erişilebilirlik](docs/hafta-08-ekran-uyumu.md)
 - [Sekizinci & Dokuzuncu hafta — Berna: Mobil kurulum, API adresi, test APK ve final provası](docs/hafta-08-09-kurulum-ve-final-testi.md)
 - [Yedinci hafta — Berke: Yönetici paneli (şikâyet inceleme ve kategori yönetimi)](docs/hafta-07-yonetici-paneli.md)
 - [Altıncı hafta — Berke: Kayıp-buluntu etiketli ilan formu](docs/hafta-06-ilan-formu.md)

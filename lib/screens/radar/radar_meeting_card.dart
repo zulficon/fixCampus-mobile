@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/responsive_layout.dart';
 
 class RadarMeetingCard extends StatelessWidget {
   const RadarMeetingCard({
@@ -88,45 +89,59 @@ class RadarMeetingCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          if (listing.katilimciSayisi > 0)
-                            const CircleAvatar(
-                              radius: 15,
-                              backgroundColor: AppTheme.primaryTint2,
-                              foregroundColor: AppTheme.primaryDark,
-                              child: Icon(
-                                Icons.people_outline_rounded,
-                                size: 16,
-                              ),
-                            ),
-                          Flexible(
-                            child: Text(
-                              '${listing.katilimciSayisi} kişi',
-                              style: AppTheme.meta.copyWith(
-                                color: AppTheme.ink,
-                              ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final layout = ResponsiveLayout.of(context);
+                    final participantInfo = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        if (listing.katilimciSayisi > 0)
+                          const CircleAvatar(
+                            radius: 15,
+                            backgroundColor: AppTheme.primaryTint2,
+                            foregroundColor: AppTheme.primaryDark,
+                            child: Icon(
+                              Icons.people_outline_rounded,
+                              size: 16,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    AppButton(
+                        Flexible(
+                          child: Text(
+                            '${listing.katilimciSayisi} kişi',
+                            style: AppTheme.meta.copyWith(color: AppTheme.ink),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    );
+                    final stackFooter =
+                        constraints.maxWidth < 270 || layout.isLargeText;
+                    final actionButton = AppButton(
                       label: listing.katiliyor ? 'Katıldın' : 'Katıl',
                       icon: listing.katiliyor ? Icons.check : null,
                       onPressed: onParticipation,
-                      fullWidth: false,
-                      horizontalPadding: 22,
+                      fullWidth: stackFooter,
+                      horizontalPadding: layout.isCompact ? 16 : 22,
                       variant: listing.katiliyor
                           ? AppButtonVariant.joined
                           : AppButtonVariant.primary,
-                    ),
-                  ],
+                    );
+                    if (stackFooter) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [participantInfo, actionButton],
+                      );
+                    }
+                    return Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(child: participantInfo),
+                        actionButton,
+                      ],
+                    );
+                  },
                 ),
               ),
             ],

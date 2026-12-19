@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/api_client.dart';
@@ -99,43 +100,62 @@ class FixCampusApp extends StatelessWidget {
         themeMode: ThemeMode.light,
         initialRoute: AppRoutes.splash,
         onGenerateRoute: AppRoutes.onGenerateRoute,
-        builder: (context, child) {
-          final screenSize = MediaQuery.of(context).size;
-          // Masaüstü ekranında tam boy yayılmak yerine Android telefon görünümünde göster
-          if (screenSize.width > 500) {
-            return Scaffold(
-              backgroundColor: const Color(0xFF09090B), // Koyu masaüstü zemini
-              body: Center(
-                child: Container(
-                  width: 412,
-                  height: (screenSize.height - 40).clamp(0.0, 870.0),
-                  margin: const EdgeInsets.symmetric(vertical: 20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(32),
-                    border: Border.all(
-                      color: const Color(0xFF27272A),
-                      width: 8,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black54,
-                        blurRadius: 36,
-                        offset: Offset(0, 16),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                ),
-              ),
-            );
-          }
-          return child ?? const SizedBox.shrink();
-        },
+        builder: (context, child) => buildAppViewportFrame(context, child),
       ),
     );
   }
+}
+
+/// Yalnızca Web masaüstü tarayıcılarında telefon önizleme çerçevesi gösterir;
+/// çerçeve içindeki `MediaQuery.size` bilgisini gerçek iç boyuta göre günceller.
+@visibleForTesting
+Widget buildAppViewportFrame(
+  BuildContext context,
+  Widget? child, {
+  bool isWeb = kIsWeb,
+}) {
+  final media = MediaQuery.of(context);
+  final screenSize = media.size;
+  if (isWeb && screenSize.width > 540 && screenSize.height > 620) {
+    const frameOuterWidth = 412.0;
+    const borderWidth = 8.0;
+    final frameOuterHeight = (screenSize.height - 40).clamp(0.0, 870.0);
+    final innerSize = Size(
+      frameOuterWidth - borderWidth * 2,
+      (frameOuterHeight - borderWidth * 2).clamp(0.0, double.infinity),
+    );
+    return Scaffold(
+      backgroundColor: const Color(0xFF09090B), // Koyu masaüstü zemini
+      body: Center(
+        child: Container(
+          width: frameOuterWidth,
+          height: frameOuterHeight,
+          margin: const EdgeInsets.symmetric(vertical: 20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: const Color(0xFF27272A),
+              width: borderWidth,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black54,
+                blurRadius: 36,
+                offset: Offset(0, 16),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: MediaQuery(
+              data: media.copyWith(size: innerSize),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  return child ?? const SizedBox.shrink();
 }

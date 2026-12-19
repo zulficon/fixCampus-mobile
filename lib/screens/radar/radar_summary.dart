@@ -48,10 +48,17 @@ class _RadarSummaryState extends State<RadarSummary>
     final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final diameter = math.min(196.0, constraints.maxWidth * .56);
-        final height = math.max(196.0, 108 * scale + 88);
+        final narrow = constraints.maxWidth < 310;
+        final diameter = narrow
+            ? math.min(132.0, constraints.maxWidth * .44)
+            : math.min(196.0, constraints.maxWidth * .54);
+        final gooseDimension = narrow ? 72.0 : goose.size;
+        final minHeight = math.max(
+          diameter + 24,
+          132 * scale + gooseDimension * 0.72,
+        );
         return Container(
-          height: height,
+          constraints: BoxConstraints(minHeight: minHeight),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: AppTheme.primaryTint,
@@ -60,8 +67,8 @@ class _RadarSummaryState extends State<RadarSummary>
           child: Stack(
             children: [
               Positioned(
-                left: 14,
-                top: (height - diameter) / 2,
+                left: narrow ? 10 : 14,
+                top: (minHeight - diameter) / 2,
                 child: RepaintBoundary(
                   child: CustomPaint(
                     size: Size.square(diameter),
@@ -73,11 +80,15 @@ class _RadarSummaryState extends State<RadarSummary>
                   ),
                 ),
               ),
-              Positioned(
-                left: diameter + 22,
-                top: 22,
-                right: 16,
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  diameter + (narrow ? 16 : 22),
+                  20,
+                  16,
+                  gooseDimension * 0.55 + 14,
+                ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
@@ -88,7 +99,7 @@ class _RadarSummaryState extends State<RadarSummary>
                     Text(
                       widget.meetings?.toString() ?? '—',
                       style: AppTheme.statNumber.copyWith(
-                        fontSize: 34,
+                        fontSize: narrow ? 28 : 34,
                         fontVariations: const [
                           FontVariation('wght', 800),
                           FontVariation('opsz', 34),
@@ -126,7 +137,12 @@ class _RadarSummaryState extends State<RadarSummary>
               Positioned(
                 right: goose.right,
                 bottom: goose.bottom,
-                child: const StickerSlot(sticker: goose),
+                child: SizedBox.square(
+                  dimension: gooseDimension,
+                  child: const FittedBox(
+                    child: StickerSlot(sticker: goose),
+                  ),
+                ),
               ),
             ],
           ),

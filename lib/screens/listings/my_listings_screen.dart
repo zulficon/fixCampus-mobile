@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/listings_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/role_session_guard.dart';
 
 /// Geçerli API profilinin ilanları; yönetici de yalnız kendi ilanlarını görür.
@@ -75,9 +76,13 @@ class _MyListingsContentState extends State<_MyListingsContent> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: provider.loadMyListings,
-        child: ListView(
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: provider.loadMyListings,
+          child: ResponsiveContent(
+            maxWidth: 680,
+            child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Padding(
@@ -163,6 +168,8 @@ class _MyListingsContentState extends State<_MyListingsContent> {
             ],
             const SizedBox(height: 24),
           ],
+        ),
+          ),
         ),
       ),
     );

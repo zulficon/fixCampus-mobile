@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'responsive_layout.dart';
 
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
@@ -16,6 +17,8 @@ class AppBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final layout = ResponsiveLayout.of(context);
+    final compactBar = layout.isShortLandscape;
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(
         Radius.circular(AppTheme.navigationRadius),
@@ -25,35 +28,49 @@ class AppBottomNav extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.only(
-        left: AppTheme.navigationSideInset,
-        right: AppTheme.navigationSideInset,
+      minimum: EdgeInsets.only(
+        left: layout.isCompact ? 8 : AppTheme.navigationSideInset,
+        right: layout.isCompact ? 8 : AppTheme.navigationSideInset,
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: AppTheme.navigationBottomInset),
-        child: Container(
-          decoration: const ShapeDecoration(
-            shape: shape,
-            shadows: [AppTheme.navigationShadow],
-          ),
-          child: Material(
-            color: AppTheme.surface,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppTheme.navigationHeight,
+        padding: EdgeInsets.only(
+          bottom: compactBar ? 6 : AppTheme.navigationBottomInset,
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Container(
+              decoration: const ShapeDecoration(
+                shape: shape,
+                shadows: [AppTheme.navigationShadow],
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    for (var index = 0; index < _labels.length; index++)
-                      Expanded(child: _destination(index)),
-                  ],
+              child: Material(
+                color: AppTheme.surface,
+                shape: shape,
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: compactBar ? 54 : AppTheme.navigationHeight,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: layout.isCompact ? 4 : 6,
+                      vertical: compactBar ? 5 : 10,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < _labels.length; index++)
+                          Expanded(
+                            child: _destination(
+                              index,
+                              compactBar: compactBar,
+                              narrow: layout.isCompact,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -63,7 +80,11 @@ class AppBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _destination(int index) {
+  Widget _destination(
+    int index, {
+    required bool compactBar,
+    required bool narrow,
+  }) {
     final selected = selectedIndex == index;
     final isCreate = index == 2;
     final isLost = index == 1;
@@ -88,13 +109,16 @@ class AppBottomNav extends StatelessWidget {
         onTap: () => onSelected(index),
         borderRadius: BorderRadius.circular(AppTheme.iconRadius),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: narrow ? 2 : 4,
+            vertical: compactBar ? 2 : 3,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 52,
-                height: 32,
+                width: narrow ? 44 : 52,
+                height: compactBar ? 26 : 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: iconBackground,
@@ -108,24 +132,29 @@ class AppBottomNav extends StatelessWidget {
                   ],
                 ),
                 child: CustomPaint(
-                  size: const Size.square(22),
+                  size: Size.square(compactBar ? 19 : 22),
                   painter: _TabIcon(
                     index,
                     isCreate ? AppTheme.surface : labelColor,
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                _labels[index],
-                textAlign: TextAlign.center,
-                style: selected || isCreate
-                    ? AppTheme.label.copyWith(color: labelColor)
-                    : AppTheme.meta.copyWith(
-                        color: labelColor,
-                        fontSize: 11,
-                        height: 1,
-                      ),
+              SizedBox(height: compactBar ? 2 : 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _labels[index],
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: selected || isCreate
+                      ? AppTheme.label.copyWith(color: labelColor)
+                      : AppTheme.meta.copyWith(
+                          color: labelColor,
+                          fontSize: 11,
+                          height: 1,
+                        ),
+                ),
               ),
             ],
           ),

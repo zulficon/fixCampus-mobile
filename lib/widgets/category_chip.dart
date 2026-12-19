@@ -36,17 +36,24 @@ class CategoryChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           child: Center(
             child: Ink(
-              height: height,
               decoration: ShapeDecoration(color: color, shape: shape),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 16),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    label,
-                    style: AppTheme.meta.copyWith(
-                      fontSize: compact ? 13 : 14,
-                      color: isSelected ? AppTheme.surface : AppTheme.ink,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 14 : 16,
+                    vertical: 6,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.meta.copyWith(
+                        fontSize: compact ? 13 : 14,
+                        color: isSelected ? AppTheme.surface : AppTheme.ink,
+                      ),
                     ),
                   ),
                 ),
